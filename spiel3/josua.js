@@ -208,7 +208,8 @@ function applyStage() {
   const result = page === 'ergebnis' || /^t\d$/.test(page);
   document.body.dataset.page = /^b\d$/.test(page) ? 'build' : /^t\d$/.test(page) ? 'tour' : page;
   clearInterval(startTimer);
-  const pole = state.ground !== 'char';     // der Pegelstab (höchster gemessener Pegel) gehört nur zum Ufer
+  // Der Pegelstab (höchster gemessener Pegel) gehört nur zum Ufer; in „Josua’s Varianten“ gibt es ihn nicht
+  const pole = state.ground !== 'char' && !Varianten.on;
 
   // Aus dem weißen Raum zurück in die Landschaft
   if (whiteNow && !result) {
@@ -243,10 +244,14 @@ function applyStage() {
     const i = Number(page[1]);
     s.setPole(pole); s.setHouse(houseConfig());
     s.focus(KINDS[i], { keepAz: true });
+    if (Varianten.on) Varianten.aim(s, page);
     return;
   }
   if (page === 'haus') {
-    s.setPole(pole); s.setHouse(houseConfig()); s.focus('overview'); s.setPartFx({ hint: true });
+    s.setPole(pole); s.setHouse(houseConfig()); s.focus('overview');
+    // Glanz auf den antippbaren Bauteilen; in den Varianten nur, wenn er im Entwicklermenü eingeschaltet ist
+    s.setPartFx({ hint: !Varianten.on || document.documentElement.dataset.glanz === 'an' });
+    if (Varianten.on) Varianten.aim(s, page);
     return;
   }
   if (page === 'sim') {
@@ -271,7 +276,7 @@ async function enterResult(token) {
     if (!floodOn || !f.done) { s.setHouse(houseConfig()); s.setFlood(true, false); floodOn = true; }
     s.setPaused(false);
     veilEl.classList.add('is-white'); veil(true, ''); await sleep(380);
-    if (token !== pageToken) return;
+    if (token !== pageToken) { veil(false); veilEl.classList.remove('is-white'); return; }
     s.setWhiteRoom(true); whiteNow = true; document.body.classList.add('is-white');
     s.setExplode(false, { instant: true }); s.setPole(false); s.setAuto(0); s.setShift(0);
     s.focus('overview', { instant: true });
@@ -289,6 +294,7 @@ async function enterResult(token) {
 /* ---------- Seitenwechsel ---------- */
 
 function go(page, patch = {}) {
+  if (Varianten.on && !Varianten.PAGES.includes(page)) return;
   const needGround = patch.ground && patch.ground !== stageGround;
   state = { ...state, ...patch, page };
   pageToken++;
@@ -305,25 +311,28 @@ const pageType = p => (/^b\d$/.test(p) ? 'build' : /^t\d$/.test(p) ? 'tour' : p)
 function show() {
   applyStage();
   progress.update(state.page);
+  devSync();
   const next = PAGE[pageType(state.page)];
   const key = next.key(state);
-  if (view && view.key === key) { view.update && view.update(state); return; }
+  if (view && !view.leaving && view.key === key) { view.update && view.update(state); return; }
   const token = ++swapToken;
   const old = view;
-  if (old) { old.nodes.forEach(n => n.classList && n.classList.add('is-leaving')); if (old.dispose) old.dispose(); }
-  setTimeout(() => {
+  if (old) { old.leaving = true; old.nodes.forEach(n => n.classList && n.classList.add('is-leaving')); if (old.dispose) old.dispose(); }
+  const swap = () => {
     if (token !== swapToken) return;
     const built = next.build(state);
     view = { key, ...built };
     ui.replaceChildren(...built.nodes);
     if (built.update) built.update(state);
-  }, old ? 190 : 0);
+  };
+  // Eine Seite mit eigenem Abgang („leave“) sagt selbst, wann sie fertig ist
+  if (old && old.leave) old.leave().then(swap); else setTimeout(swap, old ? 190 : 0);
 }
 
 /* ---------- Fortschritt (oben) ---------- */
 
 // Fortschritt: nur Striche, gruppiert in Einleitung, Aufbau, Simulation und Ergebnis
-const PROGRESS = [['szenario', 'challenge', 'geo', 'real'], ['b0', 'b1', 'b2', 'b3', 'haus'], ['sim'], ['ergebnis']];
+const PROGRESS = Varianten.on ? [Varianten.PAGES] : [['szenario', 'challenge', 'geo', 'real'], ['b0', 'b1', 'b2', 'b3', 'haus'], ['sim'], ['ergebnis']];
 const FLAT = PROGRESS.flat();
 const segOf = p => { if (p === 'char') return FLAT.indexOf('geo'); if (/^t\d$/.test(p)) return FLAT.indexOf('ergebnis'); return FLAT.indexOf(p); };
 const progress = (() => {
@@ -627,6 +636,44 @@ PAGE.real = {
   },
 };
 
+function chooseOption(i, j) { const next = state.answers.slice(); next[i] = j; state = { ...state, answers: next }; show(); }
+
+// Zurück und Weiter eines Bauschritts. In den Varianten führt „Zurück“ auf der ersten Seite zur Versionsauswahl.
+function navActions(s, i) {
+  return {
+    nextLabel: s.fromHaus ? 'Zurück zum Haus' : i === STEPS.length - 1 ? 'Zum fertigen Haus' : 'Weiter',
+    goNext() { if (s.fromHaus) go('haus', { fromHaus: false }); else go(i === STEPS.length - 1 ? 'haus' : `b${i + 1}`); },
+    goBack() {
+      if (s.fromHaus) go('haus', { fromHaus: false });
+      else if (Varianten.on && i === 0) location.href = '../index.html';
+      else go(i === 0 ? 'real' : `b${i - 1}`);
+    },
+  };
+}
+function buildNav(s, i) {
+  const nav = navActions(s, i);
+  return { back: backBtn(nav.goBack), nextBtn: button(nav.nextLabel, nav.goNext, 'primary', 'next', true) };
+}
+
+// Erklärung zur angetippten Auswahl: Text, Querschnitt, „Gut zu wissen“ und der Ring zur Verbreitung
+function optionInfo(step, option) {
+  const parts = [el('p', 'eyebrow', step.name), el('h2', null, option.text), el('p', 'infotext', option.info)];
+  if (Schnitt.has(option.id)) {
+    const xs = el('div', 'xsbox'); const pic = el('div', 'xs-pic'); pic.innerHTML = Schnitt.svg(option.id, { marks: true });
+    const leg = el('ol', 'xs-leg'); Schnitt.legend(option.id).forEach(t => leg.append(el('li', null, t)));
+    const det = el('details', 'more'); det.append(el('summary', null, 'Was ist was?'), leg);
+    xs.append(el('p', 'eyebrow', 'Querschnitt'), pic, det); parts.push(xs);
+  }
+  if (option.hint) { const det = el('details', 'more'); det.append(el('summary', null, 'Gut zu wissen'), el('p', 'infotext', option.hint)); parts.push(det); }
+  const entry = option.usage && option.usage.real, value = entry ? entry.value : 0;
+  const ring = el('div', 'ring is-on'), rb = el('div', 'rb'); rb.innerHTML = ringSvg(value);
+  const n2 = el('span', 'num');
+  if (!entry) n2.append(el('b', null, '–')); else if (entry.label) n2.append(el('b', 'is-label', entry.label)); else n2.append(el('b', null, `${fmt(value)} %`));
+  rb.append(n2); ring.append(rb, el('p', 'txt', !entry ? 'Keine Daten' : entry.note || entry.line || `der Haushalte in ${SCEN.region} bauen so`));
+  parts.push(ring);
+  return parts;
+}
+
 // Hausbau: links die Auswahl als Liste (Name und kleine Zeichnung), rechts die Infotafel, in der Mitte das Haus
 PAGE.build = {
   key: s => s.page,
@@ -639,17 +686,14 @@ PAGE.build = {
       const pic = el('span', 'pic'); fillPic(pic, o);
       const tick = el('span', 'tick'); tick.append(icon('check'));
       b.append(el('strong', null, o.text), pic, tick);
-      b.onclick = () => { const next = state.answers.slice(); next[i] = j; state = { ...state, answers: next }; show(); };
+      b.onclick = () => chooseOption(i, j);
       list.append(b);
       return b;
     });
     const left = pane(el('p', 'eyebrow', `Schritt ${i + 1} von ${STEPS.length} · ${step.name}`), el('h1', null, step.question), list);
     left.classList.add('buildlist');
     const info = el('aside', 'glass infotafel');
-    const nextBtn = button(s.fromHaus ? 'Zurück zum Haus' : i === STEPS.length - 1 ? 'Zum fertigen Haus' : 'Weiter', () => {
-      if (s.fromHaus) go('haus', { fromHaus: false }); else go(i === STEPS.length - 1 ? 'haus' : `b${i + 1}`);
-    }, 'primary', 'next', true);
-    const back = backBtn(() => { if (s.fromHaus) go('haus', { fromHaus: false }); else go(i === 0 ? 'real' : `b${i - 1}`); });
+    const { back, nextBtn } = buildNav(s, i);
     wrap.append(left, info, bar(back, el('span', 'grow'), nextBtn));
     return {
       nodes: [wrap],
@@ -658,22 +702,7 @@ PAGE.build = {
         items.forEach((b, j) => b.classList.toggle('is-on', chosen === j));
         nextBtn.disabled = chosen == null;
         if (!option) { info.replaceChildren(el('p', 'eyebrow', 'Infotafel'), el('div', 'emptyinfo')); const e = $('.emptyinfo', info); e.append(icon('tap'), el('p', null, 'Tippe links ein Bauteil an. Es erscheint sofort im Haus, und hier steht alles dazu.')); return; }
-        const parts = [el('p', 'eyebrow', step.name), el('h2', null, option.text), el('p', 'infotext', option.info)];
-        if (Schnitt.has(option.id)) {
-          const xs = el('div', 'xsbox'); const pic = el('div', 'xs-pic'); pic.innerHTML = Schnitt.svg(option.id, { marks: true });
-          const leg = el('ol', 'xs-leg'); Schnitt.legend(option.id).forEach(t => leg.append(el('li', null, t)));
-          const det = el('details', 'more'); det.append(el('summary', null, 'Was ist was?'), leg);
-          xs.append(el('p', 'eyebrow', 'Querschnitt'), pic, det); parts.push(xs);
-        }
-    
-        if (option.hint) { const det = el('details', 'more'); det.append(el('summary', null, 'Gut zu wissen'), el('p', 'infotext', option.hint)); parts.push(det); }
-        const entry = option.usage && option.usage.real, value = entry ? entry.value : 0;
-        const ring = el('div', 'ring is-on'), rb = el('div', 'rb'); rb.innerHTML = ringSvg(value);
-        const n2 = el('span', 'num');
-        if (!entry) n2.append(el('b', null, '–')); else if (entry.label) n2.append(el('b', 'is-label', entry.label)); else n2.append(el('b', null, `${fmt(value)} %`));
-        rb.append(n2); ring.append(rb, el('p', 'txt', !entry ? 'Keine Daten' : entry.note || entry.line || `der Haushalte in ${SCEN.region} bauen so`));
-        parts.push(ring);
-        info.replaceChildren(...parts);
+        info.replaceChildren(...optionInfo(step, option));
         info.scrollTop = 0;
       },
     };
@@ -686,8 +715,11 @@ PAGE.haus = {
   build() {
     const wrap = el('div', 'view');
     const note = state.ground === 'char' ? 'Grundstück: Char (Flussinsel), schwerer' : 'Grundstück: Festland am Ufer';
+    const stop = Varianten.on ? Varianten.floodStop() : null;
+    const flood = () => (stop ? stop.tap() : go('sim', { run: state.run + 1 }));
     wrap.append(head(`${SCEN.title} · ${SCEN.subtitle}`, 'Dein fertiges Haus', note),
-      bar(backBtn(() => go(`b${STEPS.length - 1}`)), el('span', 'grow'), button('Flut starten', () => go('sim', { run: state.run + 1 }), 'primary big', 'drop', true)));
+      bar(backBtn(() => go(`b${STEPS.length - 1}`)), el('span', 'grow'), button('Flut starten', flood, 'primary big', 'drop', true)));
+    if (stop) wrap.append(stop.toast);
     return { nodes: [wrap] };
   },
 };
@@ -838,12 +870,32 @@ PAGE.tour = {
   },
 };
 
+if (Varianten.on) { PAGE.build = Varianten.buildPage; PAGE.haus = Varianten.housePage(PAGE.haus); }
+
 /* ---------- Entwicklermenü (Taste E) ----------
-   Stellt die Bau-Animation (data-bau am <html>, siehe haus3d.js), die Querschnitt-Bilder (data-schnitt), den Randeffekt und den
+   Springt auf jede Seite und wählt in den Varianten die Vorlage. Eine feste Vorlage (nicht „Original“) blendet alle Einstellungen
+   aus und gibt sie selbst vor. Sonst: Position und Darstellung der Auswahl (Varianten), Bau-Animation (data-bau am <html>, siehe haus3d.js), die Querschnitt-Bilder (data-schnitt), den Randeffekt und den
    Fokus aufs Haus ein und führt zurück zur Versionsauswahl. Eigener Speicherplatz: Version 2 hat andere Standardwerte. */
+const DEV_PAGES = [
+  ['Einleitung', [['start', 'Start'], ['szenario', 'Szenario'], ['challenge', 'Challenge'], ['geo', 'Lage'], ['char', 'Chars'], ['real', 'Realitäts-Check']]],
+  ['Hausbau', [...STEPS.map((st, i) => [`b${i}`, st.name]), ['haus', 'Vorschau']]],
+  ['Flut', [['sim', 'Simulation'], ['ergebnis', 'Ergebnis']]],
+  ['Rundgang', STEPS.map((st, i) => [`t${i}`, st.name])],
+];
+// Sprung aus dem Menü. Seiten ab der Vorschau brauchen ein ganzes Haus: Was noch fehlt, kommt aus der Vorlage „Blechhaus“.
+function jumpTo(page) {
+  const patch = { fromHaus: false };
+  if (!/^(start|szenario|challenge|geo|char|real|b\d)$/.test(page)) {
+    const preset = PRESETS.find(p => p.id === 'blech');
+    patch.answers = STEPS.map((st, i) => state.answers[i] ?? st.options.findIndex(o => o.id === preset.pick[st.kind]));
+  }
+  if (page === 'sim') patch.run = state.run + 1;
+  go(page, patch);
+}
+var devSync = () => {};   // „var“: show() ruft es auf, das Menü ersetzt es durch seinen Abgleich
 {
   const KEY = 'hausbau.dev.josua';
-  const DEFAULTS = { bau: 'aufbau', sx: 'zeichnung', rim: '#ffffff', k: 0, focus: false, fk: 1 };
+  const DEFAULTS = { bau: 'aufbau', sx: 'zeichnung', rim: '#ffffff', k: 0, focus: false, fk: 1, ...Varianten.DEFAULTS };
   const cfg = { ...DEFAULTS };
   try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* ohne Speicher: Standardwerte */ }
   const root = document.documentElement;
@@ -853,6 +905,12 @@ PAGE.tour = {
   function sync() {
     if (!box) return;
     const on = (sel, test) => box.querySelectorAll(sel).forEach(b => b.classList.toggle('is-on', test(b.dataset)));
+    on('[data-goto]', d => d.goto === state.page);
+    box.classList.toggle('is-fest', !!(Varianten.on && Varianten.get(cfg.vorlage).fest));
+    on('[data-vorlage]', d => d.vorlage === Varianten.get(cfg.vorlage).id);
+    on('[data-glanz]', d => (d.glanz === 'an') === cfg.glanz);
+    on('[data-vpos]', d => d.vpos === cfg.vpos);
+    on('[data-vstil]', d => d.vstil === cfg.vstil);
     on('[data-bau]', d => d.bau === cfg.bau);
     on('[data-sx]', d => d.sx === cfg.sx);
     on('[data-rim]', d => (d.rim === 'aus' ? cfg.k === 0 : cfg.k > 0 && d.rim === cfg.rim.toLowerCase()));
@@ -864,43 +922,69 @@ PAGE.tour = {
     $('.dv-fpct', box).textContent = `${Math.round(cfg.fk * 100)} %`;
   }
   function apply() {
-    root.dataset.bau = cfg.bau;   // 'aufbau' oder 'wolke'
-    root.dataset.schnitt = cfg.sx === '3d' ? '3d' : 'zeichnung';
-    root.dataset.focus = cfg.focus ? 'an' : 'aus';
-    root.style.setProperty('--rim-rgb', rgb(cfg.rim));
-    root.style.setProperty('--rim-k', cfg.k);
-    root.style.setProperty('--focus-k', cfg.fk);
+    const v = Varianten.on ? Varianten.get(cfg.vorlage) : null;
+    const eff = { ...cfg, ...(v && v.fest) };     // eine feste Vorlage überstimmt die eigenen Einstellungen, ohne sie zu ändern
+    const before = { ...root.dataset };
+    root.dataset.vorlage = v ? v.id : '';
+    root.dataset.vpos = v && v.fest ? '' : cfg.vpos;
+    root.dataset.vstil = v && v.fest ? '' : cfg.vstil;
+    root.dataset.glanz = eff.glanz ? 'an' : 'aus';
+    root.dataset.bau = eff.bau;   // 'aufbau' oder 'wolke'
+    root.dataset.schnitt = eff.sx === '3d' ? '3d' : 'zeichnung';
+    root.dataset.focus = eff.focus ? 'an' : 'aus';
+    root.style.setProperty('--rim-rgb', rgb(eff.rim));
+    root.style.setProperty('--rim-k', eff.k);
+    root.style.setProperty('--focus-k', eff.fk);
     try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* egal */ }
     sync();
+    // Andere Vorlage oder andere Querschnitt-Bilder: Seite neu aufbauen; sonst nur das Bild neu ausrichten
+    if (before.vorlage !== undefined && (before.vorlage !== root.dataset.vorlage || before.schnitt !== root.dataset.schnitt)) redraw();
+    else if (Varianten.on && (before.vpos !== root.dataset.vpos || before.glanz !== root.dataset.glanz)) applyStage();
   }
-  // Nur die Bauschritte zeigen Querschnitte: nach dem Umschalten mit den neuen Bildern neu aufbauen
-  function redrawPictures() { if (pageType(state.page) === 'build') { view = null; show(); } }
+  function redraw() { if (view) { if (view.dispose) view.dispose(); view = null; show(); } }
+  const seg = (key, list) => `<div class="dv-seg">${list.map(([v, name]) => `<button type="button" data-${key}="${v}">${name}</button>`).join('')}</div>`;
+  function pageSection() {
+    const groups = DEV_PAGES.map(([name, pages]) => [name, pages.filter(([p]) => !Varianten.on || Varianten.PAGES.includes(p))]).filter(([, pages]) => pages.length);
+    return `<section class="dv-pages"><h4>Seiten</h4>${groups.map(([name, pages]) => `<div><span>${name}</span>${seg('goto', pages)}</div>`).join('')}</section>`;
+  }
+  function variantSections() {
+    if (!Varianten.on) return '';
+    return `<section><h4>Vorlage</h4>${seg('vorlage', Varianten.VORLAGEN.map(v => [v.id, v.name]))}</section>
+      <section class="dv-frei"><h4>Auswahl: Position</h4>${seg('vpos', Varianten.POSITIONEN)}</section>
+      <section class="dv-frei"><h4>Auswahl: Darstellung</h4>${seg('vstil', Varianten.STILE)}</section>
+      <section class="dv-frei"><h4>Glanz am Haus (Vorschau)</h4>${seg('glanz', [['aus', 'Aus'], ['an', 'An']])}</section>`;
+  }
   function build() {
     box = el('aside'); box.id = 'devmenu'; box.hidden = true;
     box.innerHTML = `<header><b>Entwicklermenü</b><span>E oder Esc zum Schließen</span></header>
-      <section><h4>Bau-Animation</h4><div class="dv-seg"><button type="button" data-bau="aufbau">Aufbau</button><button type="button" data-bau="wolke">Wolke</button></div></section>
-      <section><h4>Querschnitt-Bilder</h4><div class="dv-seg"><button type="button" data-sx="zeichnung">Zeichnung</button><button type="button" data-sx="3d">3D-Schnitt</button></div></section>
-      <section><h4>Randeffekt</h4>
+      ${pageSection()}
+      ${variantSections()}
+      <section class="dv-frei"><h4>Bau-Animation</h4><div class="dv-seg"><button type="button" data-bau="aufbau">Aufbau</button><button type="button" data-bau="wolke">Wolke</button></div></section>
+      <section class="dv-frei"><h4>Querschnitt-Bilder</h4><div class="dv-seg"><button type="button" data-sx="zeichnung">Zeichnung</button><button type="button" data-sx="3d">3D-Schnitt</button></div></section>
+      <section class="dv-frei"><h4>Randeffekt</h4>
         <div class="dv-seg"><button type="button" data-rim="aus">Aus</button><button type="button" data-rim="#ffffff">Weiß</button><button type="button" data-rim="#000000">Schwarz</button>
         <label class="dv-col" title="Eigene Farbe"><input type="color" value="#ffffff"><span>Farbe</span></label></div>
         <div class="dv-row"><span>Stärke</span><input type="range" data-k min="0" max="200" step="5"><b class="dv-pct"></b></div>
       </section>
-      <section><h4>Fokus aufs Haus</h4>
+      <section class="dv-frei"><h4>Fokus aufs Haus</h4>
         <div class="dv-seg"><button type="button" data-focus="aus">Aus</button><button type="button" data-focus="an">An</button></div>
         <div class="dv-row"><span>Stärke</span><input type="range" data-fk min="20" max="150" step="5"><b class="dv-fpct"></b></div>
       </section>
-      <footer><a href="../index.html">Zur Versionsauswahl</a><button type="button" data-reset>Zurücksetzen</button></footer>`;
+      <footer><a href="../index.html">Zur Versionsauswahl</a><button type="button" class="dv-frei" data-reset>Zurücksetzen</button></footer>`;
     box.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;
-      const sx = cfg.sx;
-      if (b.dataset.bau) cfg.bau = b.dataset.bau;
+      if (b.dataset.goto) { jumpTo(b.dataset.goto); return; }
+      if (b.dataset.vorlage) cfg.vorlage = b.dataset.vorlage;
+      else if (b.dataset.glanz) cfg.glanz = b.dataset.glanz === 'an';
+      else if (b.dataset.vpos) cfg.vpos = b.dataset.vpos;
+      else if (b.dataset.vstil) cfg.vstil = b.dataset.vstil;
+      else if (b.dataset.bau) cfg.bau = b.dataset.bau;
       else if (b.dataset.sx) cfg.sx = b.dataset.sx;
       else if (b.dataset.rim === 'aus') cfg.k = 0;
       else if (b.dataset.rim) { cfg.rim = b.dataset.rim; if (cfg.k === 0) cfg.k = 1; }
       else if (b.dataset.focus) cfg.focus = b.dataset.focus === 'an';
       else if ('reset' in b.dataset) Object.assign(cfg, DEFAULTS);
       apply();
-      if (cfg.sx !== sx) redrawPictures();
     });
     $('input[type=color]', box).addEventListener('input', e => { cfg.rim = e.target.value; if (cfg.k === 0) cfg.k = 1; apply(); });
     $('input[data-k]', box).addEventListener('input', e => { cfg.k = e.target.value / 100; apply(); });
@@ -910,6 +994,7 @@ PAGE.tour = {
   }
   function toggle(open) {
     if (!box) build();
+    sync();
     box.hidden = open === undefined ? !box.hidden : !open;
   }
   addEventListener('keydown', e => {
@@ -917,6 +1002,7 @@ PAGE.tour = {
     if (e.key === 'e' || e.key === 'E') { e.preventDefault(); toggle(); }
     else if (e.key === 'Escape' && box && !box.hidden) toggle(false);
   });
+  devSync = sync;
   apply();
 }
 
@@ -926,6 +1012,11 @@ PAGE.tour = {
   const q = new URLSearchParams(location.search);
   if (q.has('seite')) {
     state = { ...state, page: q.get('seite'), ground: q.get('grund') === 'char' ? 'char' : 'ufer', answers: (q.get('antw') || '').split(',').filter(x => x !== '').map(Number), run: 1 };
+  }
+  if (Varianten.on) {
+    document.body.classList.add('is-var');
+    document.title = 'Hausbau-Konfigurator · Josua’s Varianten';
+    if (!Varianten.PAGES.includes(state.page)) state.page = 'b0';
   }
   window.HAUS_DEBUG = { get state() { return state; }, go, get stage() { return stage; } };
 }

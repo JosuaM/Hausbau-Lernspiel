@@ -4441,7 +4441,7 @@ const Haus3D = (() => {
     const cam = {
       cur: { az: .3, pol: 1.12, dist: 50, tx: 0, ty: 1.2, tz: 0, fov: 22 },
       tgt: { az: .3, pol: 1.12, dist: 50, tx: 0, ty: 1.2, tz: 0, fov: 22 },
-      auto: 0, shift: 0, view: 'house', drag: false, preset: 'overview', osc: 0, baseAz: .3,
+      auto: 0, shift: 0, shiftY: 0, smooth: false, view: 'house', drag: false, preset: 'overview', osc: 0, baseAz: .3,
     };
 
     // Blick leicht schräg von vorn (az klein = fast frontal), etwas erhöht, mit viel Landschaft rundum.
@@ -4500,7 +4500,9 @@ const Haus3D = (() => {
 
     // 'land' = weiter Blick über dieselbe Szene (ohne Pegelstab); 'house' = Bauansicht
     function setView(v) { cam.view = v; if (v === 'land') pole.visible = false; }
-    function setShift(f) { cam.shift = f; }
+    // Bild verschieben: f > 0 rückt das Haus nach rechts, fy > 0 nach unten (jeweils Anteil der Bildbreite bzw. -höhe)
+    // smooth: das Bild gleitet an die neue Stelle, statt zu springen
+    function setShift(f, fy = 0, smooth = false) { cam.shift = f; cam.shiftY = fy; cam.smooth = smooth; }
     function setAuto(speed) { cam.auto = speed; }
     // secs: Dauer des Anstiegs in Sekunden (gleichmäßig); ohne Angabe läuft das Wasser weich aus
     function setFlood(on, animate = true, secs = 0) {
@@ -4561,7 +4563,8 @@ const Haus3D = (() => {
       applyShift(w, h);
     }
     function applyShift(w, h) {
-      if (Math.abs(cam.shift) > .001) camera.setViewOffset(w, h, -w * cam.shift, 0, w, h); else camera.clearViewOffset();
+      const x = cam.smooth ? shiftNow : cam.shift, y = cam.smooth ? shiftNowY : cam.shiftY;
+      if (Math.abs(x) > .001 || Math.abs(y) > .001) camera.setViewOffset(w, h, -w * x, -h * y, w, h); else camera.clearViewOffset();
       camera.updateProjectionMatrix();
     }
     new ResizeObserver(resize).observe(canvas);
@@ -4589,7 +4592,7 @@ const Haus3D = (() => {
         if (now - dyn.drop > 20000 && dyn.ceil < 1) { dyn.ceil = Math.min(1, dyn.ceil + .1); dyn.drop = now; }   // später wieder ausprobieren
       } else dyn.good = 0;
     }
-    let last = performance.now(), shiftNow = 0, landK = 0, lodAt = 0, lodTiny = null;
+    let last = performance.now(), shiftNow = 0, shiftNowY = 0, landK = 0, lodAt = 0, lodTiny = null;
     const _lodV = new THREE.Vector3();
     let paused = false, whiteRoom = false, dead = false;
     function frame(now) {
@@ -4611,7 +4614,7 @@ const Haus3D = (() => {
       camera.position.set(lx + dd * Math.sin(c.pol) * Math.sin(c.az), c.ty + dd * Math.cos(c.pol), lz + dd * Math.sin(c.pol) * Math.cos(c.az));
       camera.lookAt(lx, c.ty, lz);
       if (camera.fov !== c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
-      if (Math.abs(shiftNow - cam.shift) > .0005) { shiftNow += (cam.shift - shiftNow) * k; cam.shiftApplied = shiftNow; applyShift(canvas.clientWidth || 1, canvas.clientHeight || 1); }
+      if (Math.abs(shiftNow - cam.shift) > .0005 || Math.abs(shiftNowY - cam.shiftY) > .0005) { shiftNow += (cam.shift - shiftNow) * k; shiftNowY += (cam.shiftY - shiftNowY) * k; cam.shiftApplied = shiftNow; applyShift(canvas.clientWidth || 1, canvas.clientHeight || 1); }
       // Sonne folgt dem Blickpunkt, damit die Schatten im Bild scharf bleiben
       sun.target.position.set(c.tx, 0, c.tz); sun.position.copy(sun.target.position).add(SUN_OFF);
       [foundG, houseG].forEach(o => { if (o.userData.lerpTo != null) { o.position.y += (o.userData.lerpTo - o.position.y) * (1 - Math.exp(-dt * 4)); if (Math.abs(o.userData.lerpTo - o.position.y) < .002) { o.position.y = o.userData.lerpTo; o.userData.lerpTo = null; } } });
@@ -4811,6 +4814,39 @@ const Haus3D = (() => {
       });
       return best ? best.kind : null;
     }
+    // Für Beschriftungen über dem Bild (marken.js): an welchen Stellen ist welches Bauteil zu sehen? Das Bild wird im Bereich
+    // des Grundstücks in einem Raster abgetastet. Je Treffer: Bauteil, Rasterfeld, Bildschirmpunkt und der Punkt in der Welt.
+    function partSamples(nx = 56, ny = 40) {
+      const r = canvas.getBoundingClientRect(), v = new THREE.Vector3();
+      camera.updateMatrixWorld();
+      let x0 = 1, x1 = -1, y0 = 1, y1 = -1;
+      [-1, 1].forEach(sx => [-1, 1].forEach(sz => [-.1, state.floorY + H + 2.6].forEach(y => {
+        v.set(sx * SITE_W / 2, y, sz * SITE_D / 2).project(camera);
+        x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y);
+      })));
+      x0 = Math.max(-1, x0); x1 = Math.min(1, x1); y0 = Math.max(-1, y0); y1 = Math.min(1, y1);
+      const groups = [['roof', roofG], ['wall', wallG], ['foundation', foundG], ['extra', extraG], ['extra', platformG]].filter(([, g]) => g.visible && g.children.length);
+      const out = [];
+      for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+        ndc.set(x0 + (x1 - x0) * (i + .5) / nx, y1 - (y1 - y0) * (j + .5) / ny);
+        pickRay.setFromCamera(ndc, camera);
+        let best = null;
+        groups.forEach(([kind, g]) => {
+          const hit = pickRay.intersectObject(g, true).find(h => h.object.visible && !h.object.isSprite);
+          if (hit && (!best || hit.distance < best.distance)) best = { kind, distance: hit.distance, point: hit.point };
+        });
+        if (best) out.push({ kind: best.kind, i, j, point: best.point.clone(), x: r.left + (ndc.x + 1) / 2 * r.width, y: r.top + (1 - ndc.y) / 2 * r.height });
+      }
+      return out;
+    }
+    // Bildschirmpunkt eines Punkts in der Welt
+    function project(p) {
+      camera.updateMatrixWorld();
+      const r = canvas.getBoundingClientRect(), v = p.clone().project(camera);
+      return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
+    }
+    // Läuft gerade eine Bau-Animation?
+    const busy = () => !!(Object.keys(builds).length || leavers.length || foundG.userData.lerpTo != null || houseG.userData.lerpTo != null);
     function destroy() { dead = true; try { renderer.dispose(); renderer.forceContextLoss(); } catch (e) { /* egal */ } }
     // Char: Schilf und Gras auf Insel und Sandbänken
     if (CHAR) {
@@ -4834,7 +4870,7 @@ const Haus3D = (() => {
     // damageInfo(): was die Flut mit diesem Haus macht (Texte und Werte je Bauteil, für Simulation und Ergebnis)
     const damageInfo = cfg => schaden ? schaden.summary(cfg || state.cfg) : null;
     const damageState = () => schaden ? schaden.info() : null;
-    return { setPartFx, setExplode, setWhiteRoom, setPaused, cameraTo, pick, destroy, parts: { platformG, foundG, wallG, roofG, extraG }, isChar: CHAR, floodInfo, damageInfo, damageState, flut, _schaden: schaden, setHouse, focus, setView, setShift, setAuto, setFlood, setClear, setPole, setRain, setRecord, setMeadow, setDrag, snapshot, resize, state, renderer, cam, camera, fx, scene: houseScene, dyn };
+    return { setPartFx, setExplode, setWhiteRoom, setPaused, cameraTo, pick, partSamples, project, busy, destroy, parts: { platformG, foundG, wallG, roofG, extraG }, isChar: CHAR, floodInfo, damageInfo, damageState, flut, _schaden: schaden, setHouse, focus, setView, setShift, setAuto, setFlood, setClear, setPole, setRain, setRecord, setMeadow, setDrag, snapshot, resize, state, renderer, cam, camera, fx, scene: houseScene, dyn };
   }
 
   // kit: Materialien und Bau-Helfer für die 3D-Querschnitte (schnitt3d.js), damit sie dieselben Texturen zeigen wie das Haus

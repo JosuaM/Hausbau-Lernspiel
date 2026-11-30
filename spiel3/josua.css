@@ -481,7 +481,7 @@ h3 { font-size: 1rem; font-weight: 640; }
 body.is-white #vignette, body.is-white #focus { opacity: 0; }
 
 /* ---------- Entwicklermenü (Taste E) ---------- */
-#devmenu { position: fixed; right: 1.6rem; top: 50%; transform: translateY(-50%); z-index: 60; width: min(24rem, 90vw); padding: 1.4rem 1.5rem 1.2rem; border-radius: 1.5rem; display: grid; gap: 1.1rem; max-height: calc(100vh - 2rem); overflow-y: auto;
+#devmenu { position: fixed; right: 1.6rem; top: 50%; transform: translateY(-50%); z-index: 60; width: min(26rem, 90vw); padding: 1.4rem 1.5rem 1.2rem; border-radius: 1.5rem; display: grid; gap: 1.1rem; max-height: calc(100vh - 2rem); overflow-y: auto;
   color: #fff; text-shadow: none; font-size: .9rem; user-select: none;
   background: linear-gradient(155deg, rgba(40, 52, 66, .62), rgba(18, 26, 36, .74)); border: 1px solid rgba(255, 255, 255, .28);
   -webkit-backdrop-filter: blur(1.6rem) saturate(1.5); backdrop-filter: blur(1.6rem) saturate(1.5);
@@ -503,3 +503,9 @@ body.is-white #vignette, body.is-white #focus { opacity: 0; }
 #devmenu footer { display: flex; justify-content: space-between; align-items: center; gap: .8rem; padding-top: 1rem; border-top: 1px solid rgba(255, 255, 255, .18); }
 #devmenu footer a { min-height: 2.3rem; padding: 0 .95rem; border-radius: .8rem; display: inline-flex; align-items: center; background: rgba(255, 255, 255, .92); color: #111a24; font-weight: 650; text-decoration: none; }
 #devmenu .dv-fpct { min-width: 4ch; text-align: right; font-variant-numeric: tabular-nums; }
+#devmenu.is-fest .dv-frei { display: none; }
+#devmenu.is-fest footer { justify-content: flex-start; }
+#devmenu .dv-pages > div { display: grid; grid-template-columns: 5.4rem 1fr; gap: .5rem; align-items: start; }
+#devmenu .dv-pages > div > span { font-size: .76rem; line-height: 1.9rem; color: rgba(255, 255, 255, .6); }
+#devmenu .dv-pages .dv-seg { gap: .3rem; }
+#devmenu .dv-pages button { min-height: 1.9rem; padding: 0 .6rem; border-radius: .6rem; font-size: .78rem; }

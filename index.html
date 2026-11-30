@@ -19,6 +19,9 @@
   .split .main { flex: 1; display: block; text-align: left; padding: 14px 16px; }
   .split .main strong { display: block; font-weight: 600; }
   .split .main span { display: block; color: var(--muted); font-size: .875rem; margin-top: 2px; }
+  .split .alt { width: 168px; display: block; align-content: center; padding: 14px; border-left: 1px solid var(--line); }
+  .split .alt strong { display: block; font-weight: 600; }
+  .split .alt span { display: block; color: var(--muted); font-size: .8rem; margin-top: 2px; }
   .split .side { width: 52px; display: grid; place-items: center; border-left: 1px solid var(--line); }
   .split svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: square; }
   .group { border: 1px solid var(--line); padding: 12px; display: grid; gap: 8px; }
@@ -64,6 +67,7 @@
     </div>
     <div class="split">
       <a class="main" href="spiel3/josua.html"><strong>Josua</strong><span>Ein Bildschirm, per Touch bedienbar, mit Chars, Simulations-Stopps und Rundgang</span></a>
+      <a class="alt" href="spiel3/josua.html?modus=varianten"><strong>Josua's Varianten</strong><span>Nur die 5 Seiten vom Hausbau</span></a>
       <button class="side" type="button" title="In extra Fenster öffnen" aria-label="Josua in extra Fenster öffnen" data-pop="spiel3/josua.html" data-name="hausbau-josua"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 3H3v14h14v-5M11 3h6v6M17 3l-8 8"/></svg></button>
     </div>
     <div class="split">

@@ -6,11 +6,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Hausbau-Konfigurator · Josua</title>
-<link rel="stylesheet" href="josua.css?v=14">
+<link rel="stylesheet" href="josua.css?v=16">
+<link rel="stylesheet" href="varianten.css?v=2">
+<link rel="stylesheet" href="vorlage1.css?v=6">
+<link rel="stylesheet" href="vorlage2.css?v=3">
 </head>
 <body>
 <!--
   Version 3, Variante „Josua“: alles auf einem Bildschirm, per Touch bedienbar.
+  Mit ?modus=varianten: „Josua’s Varianten“, nur die fünf Seiten des Hausbaus (varianten.js, varianten.css; feste Vorlagen in vorlage1.js, vorlage1.css, vorlage1-bilder.js, ebenso vorlage2.*).
   Nutzt die 3D-Bibliotheken und Daten von Version 2 (../spiel2/), eigene Erweiterungen in haus3d.js, flut.js und inhalt.js.
 -->
 <div id="backdrop"></div>
@@ -34,13 +38,19 @@
 </script>
 <script src="../spiel2/vendor/three.min.js"></script>
 <script src="../spiel2/vendor/texturen.js"></script>
-<script src="haus3d.js?v=8"></script>
+<script src="haus3d.js?v=11"></script>
 <script src="flut.js?v=4"></script>
 <script src="../spiel2/schaden.js"></script>
 <script src="../spiel2/daten.js?v=presets1"></script>
 <script src="../spiel2/schnitte.js?v=look3d5"></script>
 <script src="../spiel2/schnitt3d.js?v=6"></script>
 <script src="inhalt.js?v=4"></script>
-<script src="josua.js?v=11"></script>
+<script src="varianten.js?v=2"></script>
+<script src="marken.js?v=2"></script>
+<script src="vorlage1-bilder.js?v=1"></script>
+<script src="vorlage1.js?v=7"></script>
+<script src="vorlage2-bilder.js?v=1"></script>
+<script src="vorlage2.js?v=2"></script>
+<script src="josua.js?v=15"></script>
 </body>
 </html>

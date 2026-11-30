@@ -112,3 +112,28 @@ der Hintergrund). Realitäts-Check mit Piktogramm und Balken, Quellen über das 
 Liste, rechts die Infotafel. Zusammenfassung und Ergebnis werden direkt im 3D-Bild angetippt; antippbare Bauteile glänzen nacheinander
 (`stage.setPartFx`), im Rundgang sind die anderen ausgegraut, Rauszoomen per Knopf oder Zwei-Finger-Zusammenziehen. Im Ergebnis läuft kein Wasser und
 keine Schadenssimulation mehr (alles eingefroren). Simulation: Kamera steht, Stopps dauern 15 s.
+
+### Josua's Varianten
+
+Startseite › „Version 3 · Varianten“ › „Josua's Varianten“ (oder `spiel3/josua.html?modus=varianten`). Zeigt nur die fünf Seiten des Hausbaus
+(Fundament, Wand, Dach, Besonderheit, Vorschau). Die Auswahl hat ein Icon je Bauteil, die Erklärung erscheint erst nach dem Antippen.
+Den Pegelstab (höchster gemessener Pegel) gibt es hier nicht.
+Im Entwicklermenü (Taste E) wählt man eine **Vorlage**; die Wahl wird im Browser gemerkt. Die normale Variante „Josua“ bleibt davon unberührt.
+
+- **Original**: alles frei einstellbar: **Position** (unten, links, rechts, oben), **Darstellung** (Weißer Kasten, Einzelkarten, Runde Knöpfe,
+  Dunkles Glas, Randfläche), Glanz am Haus auf der Vorschau (standardmäßig aus), Bau-Animation, Querschnitt-Bilder, Randeffekt, Fokus.
+  Neue Möglichkeiten: Liste und Icons in `spiel3/varianten.js`, Aussehen in `spiel3/varianten.css`.
+- **Vorlage 1** (`spiel3/vorlage1.js`, `vorlage1.css`, `vorlage1-bilder.js`): fest gestaltet, das Menü zeigt nur Seiten und Vorlage. Statt des
+  Fortschritts steht oben die Frage, unten liegt eine Fläche bis an den Rand (Zurück, vier Auswahlen, Weiter). Links fährt die Infotafel herein:
+  Überschrift, Strich, „Was ist …?“, „Wie ist es aufgebaut?“ mit beschriftetem Querschnitt, unten Kreis (Kosten oder Verbreitung) und
+  „Mehr Infos“ (Pop-up). Alles erscheint nacheinander (Zeiten: `infoInhalt` in `vorlage1.js`, `TAKT` in `vorlage1-bilder.js`). Die Tafel fährt
+  immer erst ganz hinaus, bevor die nächste kommt.
+  Querschnitte und Texte (Entwürfe) je Bauteil stehen in `vorlage1-bilder.js`.
+- **Vorlage 2** (`spiel3/vorlage2.js`, `vorlage2.css`, `vorlage2-bilder.js`): Kopie von Vorlage 1, aber Frage, untere Leiste, Infotafel und Pop-up sind
+  freistehende, leicht abgerundete Kästen, durchscheinend mit Unschärfe (Werte oben in `vorlage2.css`: `--v2-rand`, `--v2-ecke`, `--v2-flaeche`,
+  `--v2-glas`). Beide Vorlagen sind unabhängig voneinander.
+- **Vorschau in Vorlage 1 und 2:** unten nur „Zurück“ (links) und „Flut starten“ (Mitte). Von jedem Bauteil führt ein Strich zu einer kleinen
+  Box links oder rechts mit der gewählten Variante; Box oder Bauteil antippen = neu wählen. Gemeinsame Logik in `spiel3/marken.js`
+  (Lage je Bauteil: `LAGE`), die sichtbaren Punkte liefert `partSamples` in `haus3d.js`, Aussehen je Vorlage in deren CSS.
+- Eine weitere Vorlage ist eine eigene Datei, die sich mit `Varianten.vorlage({ id, name, fest, aim, buildPage, housePage })` anmeldet und in
+  `josua.html` vor `josua.js` geladen wird.

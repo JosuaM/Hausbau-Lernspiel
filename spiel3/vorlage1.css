@@ -1,0 +1,167 @@
+/* „Josua’s Varianten“, Vorlage 1: Flächen am Bildrand mit geraden Ecken. Aufbau siehe vorlage1.js. */
+html[data-vorlage="v1"] {
+  --v1-leiste: 9.6rem;      /* Höhe der unteren Fläche */
+  --v1-info: 27rem;         /* Breite der Infotafel */
+  --v1-nav: 13rem;          /* Breite von Zurück und Weiter */
+  --v1-flaeche: linear-gradient(155deg, rgba(255, 255, 255, .9), rgba(246, 244, 240, .78));
+}
+html[data-vorlage="v1"] .progress { display: none; }
+
+/* Die Flächen bleiben beim Seitenwechsel stehen, nur ihr Inhalt blendet um */
+.view.v1, .view.v1.is-leaving { animation: none; }
+
+/* ---------- Oben: die Frage ---------- */
+.v1-titel { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 32rem; padding: 1.15rem 1.5rem 1.2rem; text-align: center; pointer-events: auto; background: var(--v1-flaeche); border: 1px solid var(--g-edge); border-top: 0; border-radius: 0 0 .4rem .4rem; box-shadow: 0 .4rem 1.8rem rgba(10, 18, 28, .24); backdrop-filter: var(--g-blur); -webkit-backdrop-filter: var(--g-blur); }
+.v1-titel h1 { font-size: 1.9rem; white-space: nowrap; }
+
+/* ---------- Unten: Zurück | Auswahl | Weiter ---------- */
+.v1-leiste { position: absolute; left: 0; right: 0; bottom: 0; height: var(--v1-leiste); display: grid; grid-template-columns: var(--v1-nav) minmax(0, 1fr) var(--v1-nav); pointer-events: auto; background: var(--v1-flaeche); border-top: 1px solid var(--g-edge); box-shadow: 0 -.4rem 2rem rgba(10, 18, 28, .24); backdrop-filter: var(--g-blur); -webkit-backdrop-filter: var(--g-blur); }
+.v1-mitte { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+.v1-feld { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; padding: .7rem .6rem; border: 0; border-right: 1px solid var(--hair); background: transparent; text-align: center; transition: background .2s; }
+.v1-feld:last-child { border-right: 0; }
+.v1-feld::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: .32rem; background: var(--accent); transform: scaleX(0); transition: transform .3s cubic-bezier(.2, .7, .2, 1); }
+.v1-feld:active { background: rgba(255, 255, 255, .7); }
+.v1-feld.is-on { background: #fff; }
+.v1-feld.is-on::before { transform: scaleX(1); }
+.v1-feld:focus { outline: none; }
+.v1-icon { display: grid; place-items: center; width: 3.9rem; height: 3.9rem; flex: none; transition: color .2s, transform .3s cubic-bezier(.2, .7, .2, 1); }
+.v1-icon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.v1-icon svg .f { fill: currentColor; fill-opacity: .16; }
+.v1-feld.is-on .v1-icon { color: var(--accent); transform: translateY(-.12rem); }
+.v1-feld strong { font-size: .98rem; line-height: 1.2; font-weight: 640; }
+
+/* Zurück und Weiter füllen die ganze Höhe der Fläche */
+.v1-nav { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6rem; padding: .8rem; border: 0; font-weight: 640; font-size: 1.02rem; line-height: 1.2; text-align: center; transition: background .2s, color .2s, opacity .2s; }
+.v1-nav:focus-visible { outline: 2px solid var(--accent); outline-offset: -.3rem; }
+.v1-pfeil { display: grid; place-items: center; width: 3.2rem; height: 3.2rem; border-radius: 50%; border: 1.5px solid currentColor; transition: transform .2s cubic-bezier(.2, .7, .2, 1); }
+.v1-pfeil svg { width: 1.45rem; height: 1.45rem; }
+.v1-zurueck { color: #3c4249; background: rgba(17, 26, 36, .07); border-right: 1px solid var(--hair); }
+.v1-zurueck:active { background: rgba(17, 26, 36, .15); }
+.v1-zurueck .v1-pfeil { color: #3c4249; background: #c3c8ce; border-color: #c3c8ce; }   /* Kreis ganz grau gefüllt, Pfeil im üblichen Grau */
+.v1-zurueck:active .v1-pfeil { transform: translateX(-.25rem); }
+.v1-weiter { color: #fff; background: linear-gradient(180deg, #5d646d, #3a4047); }
+.v1-weiter .v1-pfeil { color: #2b3038; background: #fff; border-color: #fff; }
+.v1-weiter:active .v1-pfeil { transform: translateX(.25rem); }
+.v1-weiter:disabled { color: rgba(17, 26, 36, .35); background: rgba(17, 26, 36, .05); border-left: 1px solid var(--hair); cursor: default; }
+.v1-weiter:disabled .v1-pfeil { color: inherit; background: transparent; border-color: currentColor; }
+
+/* ---------- Links: Infotafel. Die Fahrt steuert vorlage1.js, damit sie nie mitten drin abbricht ---------- */
+.v1-info { position: absolute; left: 0; top: 0; bottom: var(--v1-leiste); width: var(--v1-info); display: flex; flex-direction: column; gap: 1rem; padding: 1.6rem 1.7rem 1.3rem; overflow: hidden; pointer-events: auto; background: var(--v1-flaeche); border-right: 1px solid var(--g-edge); box-shadow: .4rem 0 2rem rgba(10, 18, 28, .24); backdrop-filter: var(--g-blur); -webkit-backdrop-filter: var(--g-blur); transform: translateX(calc(-100% - 3rem)); visibility: hidden; }
+.v1-info > * { flex: none; }
+.v1-info.is-weg * { animation-play-state: paused !important; }
+
+/* Gleicher Aufbau in Infotafel und Pop-up: Überschrift, Strich, Frage und Antwort */
+.v1-ueber h2 { font-size: 1.75rem; line-height: 1.12; font-weight: 700; letter-spacing: -.005em; text-transform: uppercase; hyphens: auto; overflow-wrap: break-word; }
+.v1-strich { height: .18rem; margin: -.15rem 0 .1rem -1.7rem; background: rgba(17, 26, 36, .42); transform-origin: left; }
+.v1-strich.v1-auf { animation-name: v1-ziehen; }
+.v1-teil { display: flex; flex-direction: column; gap: .35rem; }
+.v1-teil h3 { font-size: 1.05rem; line-height: 1.3; font-weight: 700; }
+.v1-teil p { font-size: .94rem; line-height: 1.5; color: var(--ink-2); }
+.v1-wie { margin-top: .7rem; gap: .65rem; }
+
+/* Unten: Kreis links, „Mehr Infos“ rechts */
+.v1-fuss { margin-top: auto; display: flex; align-items: flex-end; gap: .9rem; }
+.v1-zahl { flex: 1; min-width: 0; display: flex; align-items: center; gap: .75rem; }
+.v1-zahl p { font-size: .76rem; line-height: 1.3; color: var(--ink-2); font-weight: 560; }
+.v1-info .rb { width: 5.6rem; height: 5.6rem; }
+.v1-info .rb .disc { fill: #fff; }
+.v1-info .rb .num b { font-size: 1.12rem; } .v1-info .rb .num b.is-label { font-size: .84rem; }
+.v1-zahl .arc { animation: v1-ring 1.1s cubic-bezier(.2, .7, .2, 1) var(--d, 0s) backwards; }
+.v1-mehr { display: flex; align-items: center; gap: .5rem; flex: none; min-height: 3.2rem; padding: 0 1.1rem 0 1.25rem; border: 0; border-radius: .35rem; color: #fff; font-weight: 640; font-size: .96rem; background: linear-gradient(180deg, #5d646d, #3a4047); box-shadow: 0 .4rem 1rem rgba(40, 46, 54, .3); transition: transform .12s ease; }
+.v1-mehr svg { width: 1.15rem; height: 1.15rem; }
+.v1-mehr:active { transform: scale(.96); }
+
+/* ---------- Querschnitt: Zeichnung mit Beschriftung darauf ---------- */
+.v1-zeichnung { position: relative; width: 100%; aspect-ratio: 360 / 270; container-type: inline-size; overflow: hidden; border-radius: .35rem; box-shadow: 0 0 0 1px rgba(17, 26, 36, .16); background: #eef2f1; }
+.v1-zeichnung svg { display: block; width: 100%; height: 100%; }
+.v1-bauteil, .v1-stueck { transform-box: fill-box; transform-origin: 50% 100%; animation: v1-bauen .55s cubic-bezier(.25, 1.35, .45, 1) var(--d) backwards; }
+.v1-stueck { animation-delay: calc(var(--d) + var(--n) * .07s); }
+.v1-zeiger path { fill: none; stroke: #1d1a16; stroke-width: 1.3; stroke-dasharray: 1; animation: v1-linie .3s ease-out var(--d) backwards; }
+.v1-zeiger path.halo { stroke: #fff; stroke-width: 3.8; }
+.v1-zeiger circle { fill: #fff; stroke: #1d1a16; stroke-width: 2.2; transform-box: fill-box; transform-origin: center; animation: v1-punkt .3s cubic-bezier(.25, 1.6, .45, 1) var(--d) backwards; }
+.v1-schild { position: absolute; left: 63.6%; width: 35%; transform: translateY(-50%); display: flex; flex-direction: column; gap: .1em; padding: 1.3cqw 1.8cqw; border-radius: .25rem; background: rgba(255, 255, 255, .95); box-shadow: 0 .15rem .5rem rgba(10, 18, 28, .18); animation: v1-schild .4s cubic-bezier(.25, 1.3, .45, 1) var(--d) backwards; }
+.v1-schild b { font-size: 3.45cqw; line-height: 1.2; font-weight: 700; }
+.v1-schild span { font-size: 3.1cqw; line-height: 1.22; color: var(--ink-2); }
+
+/* ---------- Pop-up „Mehr Infos“ ---------- */
+.v1-pop { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: 2rem; pointer-events: auto; background: rgba(10, 16, 24, .55); animation: v1-blende .25s ease both; }
+.v1-pop.is-zu { animation: v1-weg .2s ease-in both; }
+.v1-karte { position: relative; width: min(56rem, 100%); display: flex; flex-direction: column; gap: 1.2rem; padding: 2rem 2.2rem 2.3rem; border-radius: .4rem; background: #f7f5f1; box-shadow: 0 1.6rem 4rem rgba(0, 0, 0, .45); animation: v1-karte .4s cubic-bezier(.2, .8, .25, 1) both; }
+.v1-karte .v1-ueber { display: flex; flex-direction: column; gap: .35rem; padding-right: 4rem; }
+.v1-karte .eyebrow { color: var(--accent); }
+.v1-karte .v1-strich { margin: -.2rem 0 0 -2.2rem; width: 80%; }
+.v1-spalten { display: grid; grid-template-columns: 1fr 1fr; gap: 2.6rem; }
+.v1-spalte { display: flex; flex-direction: column; gap: 1.4rem; }
+.v1-liste { display: flex; flex-direction: column; counter-reset: teil; }
+.v1-liste li { counter-increment: teil; display: grid; grid-template-columns: 2rem 1fr; column-gap: .6rem; padding: .7rem 0; border-top: 1px solid var(--hair); }
+.v1-liste li:first-child { border-top: 0; }
+.v1-liste li::before { content: counter(teil); grid-row: span 2; align-self: center; display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--ink); color: #fff; font-size: .82rem; font-weight: 700; }
+.v1-liste b { font-size: .96rem; line-height: 1.3; }
+.v1-liste span { font-size: .86rem; line-height: 1.35; color: var(--ink-2); }
+.v1-karte .btn.v1-zu { position: absolute; top: 1.2rem; right: 1.2rem; width: 3.2rem; min-height: 3.2rem; border-radius: .35rem; color: var(--ink); background: rgba(17, 26, 36, .07); box-shadow: none; }
+
+/* ---------- Nacheinander erscheinen ---------- */
+.v1-auf { animation: v1-auf .5s cubic-bezier(.2, .75, .25, 1) var(--d) backwards; }
+.v1 { --basis: .1s; }
+.v1.is-erst { --basis: .75s; }
+.v1.is-erst .v1-titel { animation: v1-von-oben .55s cubic-bezier(.2, .75, .2, 1) backwards; }
+.v1-titel h1 { animation: v1-auf .45s cubic-bezier(.2, .7, .2, 1) backwards; }
+.v1.is-erst .v1-titel h1 { animation-delay: .35s; }
+.v1.is-erst .v1-leiste { animation: v1-von-unten .55s cubic-bezier(.2, .75, .2, 1) .3s backwards; }
+.v1-feld > * { animation: v1-plopp .45s cubic-bezier(.25, 1.45, .45, 1) calc(var(--basis) + var(--i) * .15s) backwards; }
+.v1.is-erst .v1-nav > *, .v1.v1-haus .v1-weiter > * { animation: v1-plopp .45s cubic-bezier(.25, 1.45, .45, 1) calc(var(--basis) + .65s) backwards; }
+
+.v1 .toast { bottom: calc(var(--v1-leiste) + 1.2rem); }
+
+/* ---------- Vorschau: unten „Zurück“ und „Flut starten“ ---------- */
+.v1-sockel { position: absolute; height: var(--v1-leiste); display: grid; overflow: hidden; pointer-events: auto; background: var(--v1-flaeche); backdrop-filter: var(--g-blur); -webkit-backdrop-filter: var(--g-blur); border: 1px solid var(--g-edge); border-radius: .4rem; box-shadow: 0 .4rem 1.8rem rgba(10, 18, 28, .24); }
+.v1-links { left: 0; bottom: 0; width: var(--v1-nav); }
+.v1-mitte-unten { left: 50%; bottom: 0; width: 20rem; translate: -50% 0; }
+.v1-sockel .v1-nav { border: 0; }
+.v1.is-erst .v1-sockel { animation: v1-auf .5s cubic-bezier(.2, .75, .2, 1) .3s backwards; }
+
+/* ---------- Vorschau: Strich vom Bauteil zur Infobox (marken.js) ---------- */
+.v1-marken { position: absolute; inset: 0; pointer-events: none; }
+.v1-striche { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.v1-zug path { fill: none; stroke: #1d1a16; stroke-width: 1.8; stroke-linejoin: round; stroke-dasharray: 1; }
+.v1-zug path.halo { stroke: rgba(255, 255, 255, .92); stroke-width: 5; }
+.v1-zug circle { fill: #fff; stroke: #1d1a16; stroke-width: 2.6; transform-box: fill-box; transform-origin: center; }
+.v1-marke { position: absolute; display: flex; align-items: center; gap: .75rem; width: 15.5rem; min-height: 4.6rem; padding: .75rem 1rem .75rem .8rem; text-align: left; pointer-events: auto; background: var(--v1-flaeche); backdrop-filter: var(--g-blur); -webkit-backdrop-filter: var(--g-blur); border: 1px solid var(--g-edge); border-radius: .4rem; box-shadow: 0 .4rem 1.8rem rgba(10, 18, 28, .24); visibility: hidden; transition: scale .12s ease; }
+.v1-marke:active { scale: .96; }
+.v1-marke:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.v1-marke-bild { display: grid; place-items: center; flex: none; width: 2.7rem; height: 2.7rem; color: var(--accent); }
+.v1-marke-bild svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.v1-marke-bild svg .f { fill: currentColor; fill-opacity: .16; }
+.v1-marke-text { min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
+.v1-marke small { font-size: .66rem; font-weight: 650; letter-spacing: .13em; text-transform: uppercase; color: var(--muted); }
+.v1-marke strong { font-size: .96rem; line-height: 1.22; font-weight: 660; overflow-wrap: break-word; hyphens: auto; }
+/* Nacheinander: Punkt, Strich, Box */
+.v1-zug { visibility: hidden; }
+.v1-marken.is-da .v1-zug, .v1-marken.is-da .v1-marke { visibility: visible; }
+.v1-marken.is-da .v1-zug circle { animation: v1-punkt .35s cubic-bezier(.25, 1.6, .45, 1) calc(var(--i) * .28s) backwards; }
+.v1-marken.is-da .v1-zug path { animation: v1-linie .35s ease-out calc(var(--i) * .28s + .15s) backwards; }
+.v1-marken.is-da .v1-marke { animation: v1-auftauchen .4s cubic-bezier(.25, 1.3, .45, 1) calc(var(--i) * .28s + .4s) backwards; }
+@keyframes v1-auftauchen { from { opacity: 0; transform: scale(.85); } }
+.v1.is-leaving .v1-marken { animation: v1-weg .2s ease-in both; }
+.v1-sockel { border-bottom: 0; border-radius: .4rem .4rem 0 0; }
+.v1-sockel.v1-links { border-left: 0; border-radius: 0 .4rem 0 0; }
+
+/* Seitenwechsel: Inhalt blendet aus, nichts mehr antippbar */
+.view.v1.is-leaving, .view.v1.is-leaving * { pointer-events: none !important; }
+.v1.is-leaving .v1-titel h1, .v1.is-leaving .v1-mitte { animation: v1-weg .2s ease-in both; }
+
+@keyframes v1-auf { from { opacity: 0; transform: translateY(.7rem); } }
+@keyframes v1-weg { to { opacity: 0; } }
+@keyframes v1-blende { from { opacity: 0; } }
+@keyframes v1-plopp { from { opacity: 0; transform: translateY(.8rem) scale(.7); } }
+@keyframes v1-bauen { from { opacity: 0; transform: translateY(-14px) scale(.88); } }
+@keyframes v1-linie { from { stroke-dashoffset: 1; opacity: 0; } }
+@keyframes v1-punkt { from { transform: scale(0); } }
+@keyframes v1-schild { from { opacity: 0; transform: translate(.8rem, -50%) scale(.85); } }
+@keyframes v1-ziehen { from { transform: scaleX(0); } }
+@keyframes v1-ring { from { stroke-dashoffset: var(--len); } }
+@keyframes v1-karte { from { opacity: 0; transform: translateY(1.2rem) scale(.96); } }
+@keyframes v1-von-oben { from { transform: translate(-50%, -105%); } }
+@keyframes v1-von-unten { from { transform: translateY(105%); } }
+@media (prefers-reduced-motion: reduce) { .v1 *, .v1 { animation-duration: .01s !important; animation-delay: 0s !important; } }
