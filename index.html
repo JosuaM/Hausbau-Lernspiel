@@ -9,7 +9,7 @@
   @media (prefers-color-scheme: dark) { :root { --bg: #1e1e1e; --panel: #262626; --btn: #3a3a3a; --btn-hover: #484848; --line: #555; --fg: #eee; --muted: #aaa; --ok: #6fbf84; --bad: #d08a7c; } }
   * { box-sizing: border-box; }
   body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { width: min(520px, 100%); background: var(--panel); border: 1px solid var(--line); padding: 32px; }
+  main { width: min(600px, 100%); background: var(--panel); border: 1px solid var(--line); padding: 32px; }
   h1 { font-size: 1.5rem; font-weight: 600; margin: 0 0 4px; letter-spacing: .01em; }
   .sub { color: var(--muted); margin: 0 0 24px; }
   .option { margin-bottom: 12px; }
@@ -32,8 +32,8 @@
   .split.is-disabled { opacity: .45; }
   .split.is-disabled > * { cursor: not-allowed; pointer-events: none; }
   .split.is-disabled > *:hover { background: var(--btn); }
-  .switch { display: grid; grid-template-columns: 1fr 1fr 1fr; border: 1px solid var(--line); margin: 14px 0 6px; }
-  .switch button { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; padding: 10px 12px; cursor: pointer; }
+  .switch { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); margin: 14px 0 6px; }
+  .switch button { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; padding: 10px 6px; font-size: .8rem; cursor: pointer; }
   .switch button + button { border-left: 1px solid var(--line); }
   .switch button.is-on { background: var(--fg); color: var(--panel); }
   .sublinks { font-size: .85rem; color: var(--muted); margin: 6px 2px 0; }
@@ -48,6 +48,7 @@
     <button type="button" role="tab" data-version="1">Version 1 · Original</button>
     <button type="button" role="tab" data-version="2">Version 2 · Neue Optik</button>
     <button type="button" role="tab" data-version="3">Version 3 · Varianten</button>
+    <button type="button" role="tab" data-version="4">Version 4 · Einführung</button>
   </div>
   <p class="sub" id="version-note"></p>
 
@@ -77,6 +78,19 @@
     <div class="split">
       <a class="main" href="prototyp-userflow-jeremy/spiel.html"><strong>Jeremy</strong><span>Prototyp nach User Flow</span></a>
       <button class="side" type="button" title="In extra Fenster öffnen" aria-label="Prototyp nach User Flow in extra Fenster öffnen" data-pop="prototyp-userflow-jeremy/spiel.html" data-name="hausbau-jeremy"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 3H3v14h14v-5M11 3h6v6M17 3l-8 8"/></svg></button>
+    </div>
+  </div>
+
+  <!-- Version 4: Click-Dummys für die Einführung -->
+  <div class="option group" id="opt-v4" hidden>
+    <div class="group-head"><strong>Einführung wählen</strong><span>Click-Dummys, die auf dem Figma-Flow aufbauen.</span></div>
+    <div class="split">
+      <a class="main" href="spiel4/einfuehrung-bangladesch.html"><strong>Einführung Bangladesch</strong><span>Simpler Click-Dummy: von der Weltkarte über Monsun und Sirajganj bis zur Aufgabe</span></a>
+      <button class="side" type="button" title="In extra Fenster öffnen" aria-label="Einführung Bangladesch in extra Fenster öffnen" data-pop="spiel4/einfuehrung-bangladesch.html" data-name="hausbau-einfuehrung"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 3H3v14h14v-5M11 3h6v6M17 3l-8 8"/></svg></button>
+    </div>
+    <div class="split">
+      <a class="main" href="spiel4/einfuehrung-bangladesch-ausgearbeitet.html"><strong>Einführung Bangladesch · ausgearbeitete Variante</strong><span>Echte Karte mit Zoom auf Sirajganj, Tipp-Text, Diagramme mit recherchierten Daten und Häuserarten</span></a>
+      <button class="side" type="button" title="In extra Fenster öffnen" aria-label="Ausgearbeitete Variante in extra Fenster öffnen" data-pop="spiel4/einfuehrung-bangladesch-ausgearbeitet.html" data-name="hausbau-einfuehrung2"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 3H3v14h14v-5M11 3h6v6M17 3l-8 8"/></svg></button>
     </div>
   </div>
 
@@ -124,7 +138,7 @@
 
   // Version 1 (Original) oder Version 2 (neue Optik, nur zwei Bildschirme)
   var version = 1;
-  try { var sv = localStorage.getItem('hausbau-version'); version = sv === '3' ? 3 : sv === '2' ? 2 : 1; } catch (e) { /* ohne localStorage */ }
+  try { var sv = localStorage.getItem('hausbau-version'); version = sv === '4' ? 4 : sv === '3' ? 3 : sv === '2' ? 2 : 1; } catch (e) { /* ohne localStorage */ }
   function zweiUrl(role) { return (version === 2 ? 'spiel2/zwei.html' : 'spiel/zwei.html') + '?rolle=' + role; }
 
   function pop(url, name, i) {
@@ -150,15 +164,15 @@
   $('testing').onclick = function (e) { if (version === 2 && running) { e.preventDefault(); both(); } };
 
   function applyVersion() {
-    var v2 = version === 2, v3 = version === 3;
-    $('opt-v3').hidden = !v3; $('opt-duo').hidden = v3; $('opt-test').hidden = v3;
+    var v2 = version === 2, v3 = version === 3, v4 = version === 4;
+    $('opt-v3').hidden = !v3; $('opt-v4').hidden = !v4; $('opt-duo').hidden = v3 || v4; $('opt-test').hidden = v3 || v4;
     Array.prototype.forEach.call(document.querySelectorAll('.switch button'), function (b) { b.classList.toggle('is-on', Number(b.dataset.version) === version); });
-    $('opt-single').hidden = v2 || v3;
+    $('opt-single').hidden = v2 || v3 || v4;
     $('a-oben').href = zweiUrl('oben'); $('a-unten').href = zweiUrl('unten');
     $('both-title').textContent = v2 ? 'Starten' : 'Beide in extra Fenstern öffnen';
     $('both-sub').textContent = v2 ? 'Oben in diesem Fenster, unten als extra Fenster zum Verschieben' : 'Oben und unten zusammen, auf einem Rechner';
     $('testing').href = v2 ? '#' : 'spiel/spiel.html';
-    $('version-note').textContent = v3 ? 'Varianten zum Vergleichen. Die Vorlage ist Version 2.' : v2 ? 'Neue Optik mit 3D-Haus. Vorerst nur mit zwei Bildschirmen.' : 'Ursprüngliche Fassung.';
+    $('version-note').textContent = v4 ? 'Einführung als Click-Dummy, nach dem Figma-Flow.' : v3 ? 'Varianten zum Vergleichen. Die Vorlage ist Version 2.' : v2 ? 'Neue Optik mit 3D-Haus. Vorerst nur mit zwei Bildschirmen.' : 'Ursprüngliche Fassung.';
   }
   Array.prototype.forEach.call(document.querySelectorAll('.switch button'), function (b) {
     b.onclick = function () { version = Number(b.dataset.version); try { localStorage.setItem('hausbau-version', String(version)); } catch (e) { /* egal */ } applyVersion(); };
