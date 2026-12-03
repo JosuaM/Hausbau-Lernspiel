@@ -83,7 +83,7 @@
 
   <!-- Version 4: Click-Dummys für die Einführung -->
   <div class="option group" id="opt-v4" hidden>
-    <div class="group-head"><strong>Einführung wählen</strong><span>Click-Dummys, die auf dem Figma-Flow aufbauen.</span></div>
+    <div class="group-head"><strong>Einführung oder Simulation wählen</strong><span>Click-Dummys zur Einführung und die Flut-Simulation für sich.</span></div>
     <div class="split">
       <a class="main" href="spiel4/einfuehrung-bangladesch.html"><strong>Einführung Bangladesch</strong><span>Simpler Click-Dummy: von der Weltkarte über Monsun und Sirajganj bis zur Aufgabe</span></a>
       <button class="side" type="button" title="In extra Fenster öffnen" aria-label="Einführung Bangladesch in extra Fenster öffnen" data-pop="spiel4/einfuehrung-bangladesch.html" data-name="hausbau-einfuehrung"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 3H3v14h14v-5M11 3h6v6M17 3l-8 8"/></svg></button>
@@ -91,6 +91,10 @@
     <div class="split">
       <a class="main" href="spiel4/einfuehrung-bangladesch-ausgearbeitet.html"><strong>Einführung Bangladesch · ausgearbeitete Variante</strong><span>Echte Karte mit Zoom auf Sirajganj, Tipp-Text, Diagramme mit recherchierten Daten und Häuserarten</span></a>
       <button class="side" type="button" title="In extra Fenster öffnen" aria-label="Ausgearbeitete Variante in extra Fenster öffnen" data-pop="spiel4/einfuehrung-bangladesch-ausgearbeitet.html" data-name="hausbau-einfuehrung2"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 3H3v14h14v-5M11 3h6v6M17 3l-8 8"/></svg></button>
+    </div>
+    <div class="split">
+      <a class="main" href="spiel4/simulation.html"><strong>Simulation</strong><span>Nur Flut-Simulation, Ergebnis und Rundgang, mit zufällig zusammengestelltem Haus</span></a>
+      <button class="side" type="button" title="In extra Fenster öffnen" aria-label="Simulation in extra Fenster öffnen" data-pop="spiel4/simulation.html" data-name="hausbau-simulation"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 3H3v14h14v-5M11 3h6v6M17 3l-8 8"/></svg></button>
     </div>
   </div>
 
@@ -172,7 +176,7 @@
     $('both-title').textContent = v2 ? 'Starten' : 'Beide in extra Fenstern öffnen';
     $('both-sub').textContent = v2 ? 'Oben in diesem Fenster, unten als extra Fenster zum Verschieben' : 'Oben und unten zusammen, auf einem Rechner';
     $('testing').href = v2 ? '#' : 'spiel/spiel.html';
-    $('version-note').textContent = v4 ? 'Einführung als Click-Dummy, nach dem Figma-Flow.' : v3 ? 'Varianten zum Vergleichen. Die Vorlage ist Version 2.' : v2 ? 'Neue Optik mit 3D-Haus. Vorerst nur mit zwei Bildschirmen.' : 'Ursprüngliche Fassung.';
+    $('version-note').textContent = v4 ? 'Einführung als Click-Dummy nach dem Figma-Flow, dazu die Flut-Simulation.' : v3 ? 'Varianten zum Vergleichen. Die Vorlage ist Version 2.' : v2 ? 'Neue Optik mit 3D-Haus. Vorerst nur mit zwei Bildschirmen.' : 'Ursprüngliche Fassung.';
   }
   Array.prototype.forEach.call(document.querySelectorAll('.switch button'), function (b) {
     b.onclick = function () { version = Number(b.dataset.version); try { localStorage.setItem('hausbau-version', String(version)); } catch (e) { /* egal */ } applyVersion(); };

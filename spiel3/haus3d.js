@@ -4594,7 +4594,7 @@ const Haus3D = (() => {
     }
     let last = performance.now(), shiftNow = 0, shiftNowY = 0, landK = 0, lodAt = 0, lodTiny = null;
     const _lodV = new THREE.Vector3();
-    let paused = false, whiteRoom = false, dead = false;
+    let paused = false, whiteRoom = false, dead = false, simSpeed = 1;
     function frame(now) {
       if (dead) return;
       adaptScale(now);
@@ -4648,8 +4648,8 @@ const Haus3D = (() => {
       if (worldOn && cloudDeck) cloudDeck.rotation.y += dt * .011;
       if (worldOn && scud) { scud.rotation.y += dt * .03; scud.material.map.offset.y = Math.sin(now * .00005) * .03; }
       if (worldOn) stepStorm(now, now / 1000, dt, c);
-      if (flut) { if (worldOn && !paused) flut.step(dt, now / 1000, { x: c.tx, z: c.tz }); water.visible = !worldOn && floodG.visible; }
-      if (schaden && (worldOn || whiteRoom) && !paused) schaden.step(dt);
+      if (flut) { if (worldOn && !paused) flut.step(dt * simSpeed, now / 1000, { x: c.tx, z: c.tz }); water.visible = !worldOn && floodG.visible; }
+      if (schaden && (worldOn || whiteRoom) && !paused) schaden.step(dt * simSpeed);
       else if (floodG.userData.target != null) {
         const tgt = floodG.userData.target, cur = floodG.scale.y, rate = floodG.userData.rate, goal = Math.max(.001, tgt);
         const next = rate ? cur + Math.sign(goal - cur) * Math.min(Math.abs(goal - cur), rate * dt) : cur + (goal - cur) * (1 - Math.exp(-dt * 1.6));
@@ -4797,6 +4797,20 @@ const Haus3D = (() => {
     }
     function setPartFx(o) { ['focus', 'hover', 'hint'].forEach(k => { if (o[k] !== undefined) fxState[k] = o[k]; }); fxApply(); }
     function setPaused(on) { paused = !!on; }
+    // Zeitlupe für Flut und Schäden (1 = normal)
+    function setSpeed(k) { simSpeed = k; }
+    function setDamageHold(on) { if (schaden && schaden.setHold) schaden.setHold(on); }
+    // Weggerissene Dachteile aus dem Bild wehen lassen
+    function setBlowAway(on) { if (schaden && schaden.setBlow) schaden.setBlow(on); }
+    // Wandbruch und Dachknick erst auf Stichwort abspielen
+    function setDamageStaged(on) { if (schaden && schaden.setStaged) schaden.setStaged(on); }
+    function playDamage(id) { if (schaden && schaden.play) schaden.play(id); }
+    // Vorboten vor dem Heranfahren: Risse, erste Steine ({ id } oder { wall: 'tuer' }) bzw. erste Dachteile
+    function hintDamage(what) { if (schaden && schaden.hint) schaden.hint(what); }
+    function hintRoof() { if (schaden && schaden.hintTear) schaden.hintTear(); }
+    // Dachstück gezielt wegreißen: erst die Stelle erfragen, dann auslösen
+    const roofTearSpot = () => (schaden && schaden.tearSpot ? schaden.tearSpot() : null);
+    function tearRoof() { if (schaden && schaden.tear) schaden.tear(); }
     // Freie Kamerfahrt: beliebige Werte (az, pol, dist, tx, ty, tz, fov) als Ziel
     function cameraTo(o, { instant = false } = {}) { Object.assign(cam.tgt, o); if (instant) Object.assign(cam.cur, cam.tgt); }
     // Welches Bauteil liegt unter dem Finger? Gibt 'foundation' | 'wall' | 'roof' | 'extra' zurück (oder null).
@@ -4870,7 +4884,7 @@ const Haus3D = (() => {
     // damageInfo(): was die Flut mit diesem Haus macht (Texte und Werte je Bauteil, für Simulation und Ergebnis)
     const damageInfo = cfg => schaden ? schaden.summary(cfg || state.cfg) : null;
     const damageState = () => schaden ? schaden.info() : null;
-    return { setPartFx, setExplode, setWhiteRoom, setPaused, cameraTo, pick, partSamples, project, busy, destroy, parts: { platformG, foundG, wallG, roofG, extraG }, isChar: CHAR, floodInfo, damageInfo, damageState, flut, _schaden: schaden, setHouse, focus, setView, setShift, setAuto, setFlood, setClear, setPole, setRain, setRecord, setMeadow, setDrag, snapshot, resize, state, renderer, cam, camera, fx, scene: houseScene, dyn };
+    return { setPartFx, setExplode, setWhiteRoom, setPaused, setSpeed, setDamageHold, setBlowAway, setDamageStaged, playDamage, hintDamage, hintRoof, roofTearSpot, tearRoof, cameraTo, pick, partSamples, project, busy, destroy, parts: { platformG, foundG, wallG, roofG, extraG }, isChar: CHAR, floodInfo, damageInfo, damageState, flut, _schaden: schaden, setHouse, focus, setView, setShift, setAuto, setFlood, setClear, setPole, setRain, setRecord, setMeadow, setDrag, snapshot, resize, state, renderer, cam, camera, fx, scene: houseScene, dyn };
   }
 
   // kit: Materialien und Bau-Helfer für die 3D-Querschnitte (schnitt3d.js), damit sie dieselben Texturen zeigen wie das Haus

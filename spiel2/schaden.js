@@ -217,6 +217,14 @@ window.HausSchaden = function HausSchaden(ctx) {
     if (b.sleep) return;
     const o = b.o; b.age += dt;
     const S = STORM.value;
+    if (b.fly) {   // der Sturm trägt das Teil davon: immer schneller nach oben und zur Seite, dann ist es weg
+      b.v.multiplyScalar(1 + dt * 3); b.v.y += 6 * dt;
+      o.position.addScaledVector(b.v, dt);
+      const wf = b.w.length();
+      if (wf > 1e-5) { _q.setFromAxisAngle(_v.copy(b.w).divideScalar(wf), wf * dt); o.quaternion.premultiply(_q); }
+      if (b.age > 1.2) { b.sleep = true; o.visible = false; }
+      return;
+    }
     // Wasser: Auftrieb nach eingetauchtem Anteil, Widerstand, Strömung
     o.updateMatrixWorld();
     let minY = 1e9, maxY = -1e9;
@@ -695,6 +703,8 @@ window.HausSchaden = function HausSchaden(ctx) {
   }
 
   /* ================= 8) Ablauf ================= */
+  let hold = false;   // V4: Schäden schreiten nicht fort (Herabfallendes bewegt sich weiter)
+  let blow = false;   // V4: vom Sturm weggerissene Dachteile fliegen aus dem Bild, statt zu Boden zu fallen
   let A = null, on = false, T = 0, hW = 0, hF = 0, hP = 0, windP = 0, tide = -99, ff = false;
   let walls = [], roof = null, mounds = [], stilt = null, tiltTarget = 0, tiltNow = 0, events = [];
   const wallGone = {};
@@ -726,13 +736,80 @@ window.HausSchaden = function HausSchaden(ctx) {
     const p = wl.panel.localToWorld(new V3(lx, 0, wl.P.t / 2)); houseG.worldToLocal(p);
     return wl.P.side === 'tuer' || wl.P.side === 'fluss' ? p.x : p.z;
   }
+  // V4 „auf Stichwort“: Wandbruch und Dachknick warten, bis die Kamera da ist (play). Ohne setStaged läuft alles sofort.
+  let staged = false, evId = 0;
+  const pending = new Map();
+  function park(ev, start, hinge, wall) {
+    ev.id = ++evId;
+    pending.set(ev.id, { hinge, wall, list: schedule.splice(start).map(e => ({ dt: e.t - T, fn: e.fn })) });
+  }
+  function play(id) {
+    const g = pending.get(id);
+    if (!g) return;
+    pending.delete(id);
+    g.list.forEach(e => schedule.push({ t: T + .15 + e.dt, fn: e.fn }));
+    const hg = g.hinge;
+    if (!hg || !roof || roof.collapsed) return;
+    hg.t0 = T + .25;
+    const part = roof.items.filter(it => !it.o.userData.released && hg.sel(it) > .5);
+    part.forEach(it => {   // das einknickende Stück leuchtet kurz warm
+      const was = it.o.material; glow(it.o);
+      schedule.push({ t: T + 3, fn: () => { it.o.material = was; } });
+    });
+    part.filter((it, i) => i % Math.max(1, Math.round(part.length / 7)) === 0).forEach((it, i) => {
+      const p = it.o.getWorldPosition(new V3());
+      schedule.push({ t: T + .35 + i * .12, fn: () => puff(p.x, p.y, p.z, 'dust', 1.3) });
+    });
+  }
+  // Vorbote, solange die Kamera noch in der Übersicht steht: erste Risse, ein, zwei Steine oder Ziegel lösen sich
+  function hint({ id, wall } = {}) {
+    const g = id ? pending.get(id) : null;
+    const wl = g && g.wall ? g.wall.wl : wall ? walls.find(w => w.P.side === wall) : null;
+    if (wl) {
+      wl.boostTo = .85;   // Risse laufen sichtbar auf (Lehm, Ziegel)
+      const free = (g && g.wall ? g.wall.sel : []).filter(pc => !pc.g.userData.released);
+      free.slice(Math.floor(free.length * .6)).slice(0, 2).forEach((pc, i) => schedule.push({ t: T + .3 + i * .5, fn: () => {
+        const b = release(pc.g, { v: wl.n.clone().multiplyScalar(.9).add(new V3(0, .3, 0)), w: wl.ax.clone().multiplyScalar(2), buoy: .38, kind: wl.P.id });
+        if (b) puff(b.o.position.x, b.o.position.y, b.o.position.z, 'dust', 1.1);
+      } }));
+      for (let i = 0; i < 3; i++) {
+        const p = wl.panel.localToWorld(new V3((Math.random() - .5) * wl.P.len * .7, .4 + Math.random() * 1.2, wl.P.t));
+        schedule.push({ t: T + .2 + i * .45, fn: () => puff(p.x, p.y, p.z, wl.P.id === 'mud' ? 'mud' : 'dust', 1) });
+      }
+    }
+    const hg = g && g.hinge;
+    if (hg && roof && !roof.collapsed) {
+      hg.preT = T;        // der Abschnitt sackt schon ein Stück an
+      const part = roof.items.filter(it => !it.o.userData.released && it.patch && hg.sel(it) > .6);
+      part.slice(0, 2).forEach((it, i) => schedule.push({ t: T + .4 + i * .6, fn: () => {
+        const p = it.o.getWorldPosition(new V3()); dropItem(it, 1); puff(p.x, p.y, p.z, 'dust', 1.2);
+      } }));
+    }
+  }
+  // erste ein, zwei Dachteile der ausgewählten Stelle (tearSpot) fliegen voraus
+  function hintTear() {
+    if (!tearSel || !roof) return;
+    const first = tearSel.splice(0, roof.kind === 'tin' ? 1 : 2), rest = tearSel;
+    tearSel = first; tear(); tearSel = rest;
+  }
+  function glow(o) {
+    const m = o.material;
+    if (!m || !m.emissive) return;
+    const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; c.userData = { ...m.userData };
+    c.emissive.setRGB(.16, .06, .01); o.material = c;
+  }
   function fireRegion(wl, k) {
+    const start = schedule.length, wait = staged && !(roof && roof.collapsed);
     const R = wl.plan[k], P = wl.P, id = P.id;
     wl.fired[k] = true;
     events.push({ t: T, what: `wall:${P.side}:${R.mode}` });
+    const first = events[events.length - 1];
     const out = wl.n.clone().multiplyScalar(R.out), now = T;
     const sel = wl.fr ? wl.fr.pieces.filter(pc => pc.reg === k && !pc.g.userData.released) : [];
     sel.sort((a, b) => a.cy - b.cy);
+    // V4: wo es passiert (für Kamera und Markierung)
+    const ev = events[events.length - 1];
+    if (sel.length) { const m = sel.reduce((t, pc) => t.add(pc.g.getWorldPosition(new V3())), new V3()).divideScalar(sel.length); ev.at = { x: m.x, y: Math.max(m.y, A.floorY + .5), z: m.z }; }
     sel.forEach(pc => {
       const low = pc.cy < .75, r = wl.r;
       const delay = id === 'tin' ? r() * .25 : low ? r() * .35 : .3 + pc.cy * .14 + r() * .25;
@@ -762,6 +839,7 @@ window.HausSchaden = function HausSchaden(ctx) {
       if (R.all) wallGone[P.side] = true;
       schedule.push({ t: now + (id === 'tin' ? .3 : .55), fn: () => roofSupport(P.side, Math.min(a, b), Math.max(a, b), !!R.all) });
     }
+    if (wait) park(first, start, null, { wl, sel });
   }
   function shatterBody(b, color, n) {
     const p = b.o.position, s = b.size;
@@ -778,7 +856,9 @@ window.HausSchaden = function HausSchaden(ctx) {
     if (roof.kind === 'flat') { if (A.weakWall || gone) collapseFlat(side); return; }
     if (gone >= 2 && !A.frame) { collapseRoof(side); return; }
     // schmale Einbrüche: die Sparren liegen links und rechts noch auf, das Dach sackt nur etwas ab
-    const k = (A.frame ? .12 : 1) * (all ? 1 : clamp((b - a) / 1.8, .3, 1)) * (roof.kind === 'tin' ? .5 : 1);
+    // auf Stichwort (V4) knickt auch ein schmaler Abschnitt deutlich sichtbar ein
+    const k = (A.frame ? .12 : 1) * (all ? 1 : clamp((b - a) / 1.8, staged ? .8 : .3, 1)) * (roof.kind === 'tin' ? (staged ? .8 : .5) : 1);
+    const start = schedule.length, hinges = roof.hinges.length;
     if (side === 'tuer' || side === 'fluss') {
       const it0 = roof.items.find(it => it.side === side && it.patch);
       if (!it0) return;
@@ -793,7 +873,11 @@ window.HausSchaden = function HausSchaden(ctx) {
       roof.hinges.push({ axis: new V3(0, 0, 1), piv: new V3(x0, roof.yr, 0), ang: -end * (hip ? .55 : .42) * k, t0: T, dur: .9,
         sel: it => (it.side === side ? 1 : 0) || sstep(0, .5, end * (it.x - x0)) });
     }
-    events.push({ t: T, what: `roof:drop:${side}` });
+    // V4: Mitte des eingeknickten Abschnitts und von welcher Seite man ihn sieht
+    const mid = all ? 0 : (a + b) / 2, lang = side === 'tuer' || side === 'fluss', sg = side === 'tuer' || side === 'ost' ? 1 : -1;
+    events.push({ t: T, what: `roof:drop:${side}`, at: { x: lang ? mid : sg * (roof.X - 1), y: roof.yr - .5, z: lang ? sg * .9 : 0, dist: 15,
+      az: { tuer: .55, fluss: 2.6, ost: 1.15, west: -1.15 }[side], pol: 1.02, r: all ? 1.9 : clamp((b - a) / 2 + .4, .9, 1.9) } });
+    const dropEv = events[events.length - 1];
     // aufgebundene Latten, Traufbalken und Firstbündel über dem Abschnitt reißen los und rutschen ab
     if (!A.frame) roof.decor.forEach(d => {
       if (d.o.userData.released) return;
@@ -806,6 +890,7 @@ window.HausSchaden = function HausSchaden(ctx) {
       if (A.frame) return;
       roof.items.forEach(it => { if (!it.o.userData.released && it.patch && hg.sel(it) > .85 && Math.random() < .3) dropItem(it, .4); });
     } });
+    if (staged && roof.hinges.length > hinges) { hg.t0 = Infinity; hg.dur = 1.4; park(dropEv, start, hg); }
   }
   function dropItem(it, sp = 0) {
     const kind = it.kind;
@@ -815,9 +900,19 @@ window.HausSchaden = function HausSchaden(ctx) {
     if (b && kind === 'thatch') for (let i = 0; i < 6; i++) shard(b.o.position, new V3((Math.random() - .5) * 2, Math.random() * 1.5, (Math.random() - .5) * 2), new V3(.012, .006, .22 + Math.random() * .15), 0xb59a5c, 1.2, 1.1);
     return b;
   }
+  // Beim Einsturz: erst kippen die Wandreste samt Fenstern und Tür nach außen, dann kommt das Dach herunter
+  function clearWalls() {
+    walls.forEach(wl => {
+      if (!wl.fr) return;
+      const away = (o, t, opt) => schedule.push({ t: T + t, fn: () => release(o, opt) });
+      wl.fr.pieces.forEach(pc => { if (!pc.g.userData.released) away(pc.g, Math.random() * .2, { v: wl.n.clone().multiplyScalar(1.8 + Math.random() * 1.2), w: wl.ax.clone().multiplyScalar(1.8), buoy: .4, kind: wl.P.id, dissolve: wl.P.id === 'mud' }); });
+      wl.items.forEach(it => { if (!it.o.userData.released) away(it.o, Math.random() * .2, { v: wl.n.clone().multiplyScalar(2.4), w: wl.ax.clone().multiplyScalar(1.4), buoy: 1.2 }); });
+    });
+  }
   function collapseRoof(side) {
     if (!roof || roof.collapsed) return;
     roof.collapsed = true; events.push({ t: T, what: 'roof:collapse' });
+    clearWalls();
     const from = side === 'tuer' ? [0, 3] : side === 'fluss' ? [0, -3] : side === 'ost' ? [4, 0] : [-4, 0];
     // Das Dach bricht in wenige große Stücke (je Dachseite drei Abschnitte mit Sparren und Latten), die nacheinander abstürzen
     const clusters = new Map(), r = rng(99);
@@ -833,25 +928,26 @@ window.HausSchaden = function HausSchaden(ctx) {
       const c = list.reduce((s, it) => s.add(it.o.getWorldPosition(new V3())), new V3()).divideScalar(list.length);
       const grp = new THREE.Group(); grp.userData.own = true; grp.position.copy(c); debrisG.add(grp); grp.updateMatrixWorld(true);
       list.forEach(it => { it.o.userData.released = true; grp.attach(it.o); });
-      const kind = roof.kind, t0 = T + Math.hypot(c.x - from[0], c.z - from[1]) * .07 + r() * .1;
+      const kind = roof.kind, t0 = T + .3 + Math.hypot(c.x - from[0], c.z - from[1]) * .07 + r() * .1;
       schedule.push({ t: t0, fn: () => {
-        const b = release(grp, { v: new V3((r() - .5) * .4, -.4, (r() - .5) * .4), w: new V3((r() - .5) * 1.4, (r() - .5) * .6, (r() - .5) * 1.4),
+        const out = new V3(c.x, 0, c.z).normalize().multiplyScalar(.7);   // vom Hausmittelpunkt weg: die Stücke schieben sich nicht ineinander
+        const b = release(grp, { v: new V3(out.x, -.4, out.z), w: new V3((r() - .5) * .35, (r() - .5) * .15, (r() - .5) * .35),
           buoy: kind === 'thatch' ? 1.3 : kind === 'tin' ? .5 : .45, shatter: null });
         if (b) b.big = true;
         if (kind === 'thatch') for (let i = 0; i < 14; i++) shard(c, new V3((r() - .5) * 3, r() * 2, (r() - .5) * 3), new V3(.012, .006, .2 + r() * .2), 0xb59a5c, .8, 1.1);
         if (kind === 'tile') for (let i = 0; i < 16; i++) shard(c, new V3((r() - .5) * 3, r() * 1.5, (r() - .5) * 3), new V3(.12 + r() * .1, .03, .1 + r() * .08), 0xb5603c);
       } });
     });
-    roof.decor.forEach(d => schedule.push({ t: T + .25 + Math.random() * .3, fn: () => release(d.o, { buoy: 1.2, w: new V3((Math.random() - .5), 0, (Math.random() - .5)) }) }));
+    roof.decor.forEach(d => schedule.push({ t: T + .25 + Math.random() * .3, fn: () => release(d.o, { buoy: 1.2, w: new V3((Math.random() - .5) * .3, 0, (Math.random() - .5) * .3) }) }));
   }
   function collapseFlat(side) {
     if (!roof || roof.collapsed) return;
     roof.collapsed = true; events.push({ t: T, what: 'roof:flat' });
+    clearWalls();
     const n = { tuer: [1, 0, 0], fluss: [-1, 0, 0], ost: [0, 0, -1], west: [0, 0, 1] }[side] || [1, 0, 0];
     release(roof.group, { v: new V3(0, -.5, 0), w: new V3(...n).multiplyScalar(.8), buoy: .2, shatter: null });
     // die Wände werden zerdrückt
     walls.forEach(wl => wl.plan.forEach((R, k) => { if (!wl.fired[k] && R.all) schedule.push({ t: T + .15 + Math.random() * .2, fn: () => { if (!wl.fired[k]) fireRegion(wl, k); } }); }));
-    walls.forEach(wl => { if (!wl.fr) return; wl.fr.pieces.forEach(pc => { if (!pc.g.userData.released) schedule.push({ t: T + .2 + Math.random() * .3, fn: () => release(pc.g, { v: wl.n.clone().multiplyScalar(.8 + Math.random()), w: wl.ax.clone().multiplyScalar(2), buoy: .4, dissolve: wl.P.id === 'mud' }) }); }); });
     for (let i = 0; i < 6; i++) schedule.push({ t: T + .6 + i * .1, fn: () => puff((Math.random() - .5) * W, A.floorY + .5, (Math.random() - .5) * D, 'dust', 2.2) });
   }
 
@@ -916,11 +1012,11 @@ window.HausSchaden = function HausSchaden(ctx) {
     const S = STORM.value;
     const lvl = Math.max(levelAt(0, D / 2 + 1.4), levelAt(0, 0), levelAt(-W / 2 - 1, 0), levelAt(W / 2 + 1, 0));
     if (lvl > -50) tide = Math.max(tide, lvl);
-    const k = ff ? 30 : 1;
+    const k = hold ? 0 : ff ? 30 : 1;
     if (lvl > A.floorY + .02) hW += dt * H_PER_S * k * clamp((lvl - A.floorY) / .3, .3, 1);
     if (lvl > A.baseY + .02) hF += dt * H_PER_S * k * clamp((lvl - A.baseY) / .3, .3, 1);
     if (lvl > .02) hP += dt * H_PER_S * k;
-    windP = Math.min(1, windP + dt * (ff ? .6 : S * S / 16));
+    if (!hold) windP = Math.min(1, windP + dt * (ff ? .6 : S * S / 16));
     if (ff && hW > 140 && hF > 140 && windP >= 1) ff = false;
 
     // Wände
@@ -931,7 +1027,10 @@ window.HausSchaden = function HausSchaden(ctx) {
       if (A.dIn > .03) prog += Math.min(.2, (hits[P.side] || 0) * .003);
       if (A.found > .2 && (P.id === 'brickwall' || P.id === 'ferro')) prog = Math.max(prog, 1 - Math.exp(-hF / 30));
       wl.dmg = A.wallT * A.sideF[P.side] * clamp(prog);
-      if (wl.fr && wl.fr.crackMat) wl.fr.crackMat.userData.uCrack.value = wl.dmg * 1.12;
+      if (wl.fr && wl.fr.crackMat) {
+        if (wl.boostTo) wl.boost = Math.min(wl.boostTo, Math.max(wl.boost || 0, wl.dmg * 1.12) + dt * .3);
+        wl.fr.crackMat.userData.uCrack.value = Math.max(wl.dmg * 1.12, wl.boost || 0);
+      }
       wl.plan.forEach((R, kk) => { if (!wl.fired[kk] && R.at != null && wl.dmg >= R.at) fireRegion(wl, kk); });
       if (P.id === 'tin' && wl.fr) tinWall(wl, dt);
     });
@@ -956,7 +1055,8 @@ window.HausSchaden = function HausSchaden(ctx) {
         const b = release(it.o, { v: new V3(wv.x * (tp ? .35 : .55), 2 + Math.random() * 2.5, wv.z * .5), w: new V3((Math.random() - .5) * 7, (Math.random() - .5) * 5, (Math.random() - .5) * 7),
           buoy: it.kind === 'thatch' ? 1.6 : it.kind === 'tin' ? .55 : .45, windK: it.kind === 'thatch' ? .9 : it.kind === 'tin' ? 1.3 : .12,
           shatter: tp ? bb => { shatterBody(bb, 0xb5603c, 7); } : null });
-        if (b && it.kind === 'thatch') for (let i = 0; i < 10; i++) shard(b.o.position, new V3(wv.x * .4 + (Math.random() - .5) * 2, 1 + Math.random() * 2, (Math.random() - .5) * 2), new V3(.012, .006, .2 + Math.random() * .2), 0xb59a5c, 1.4, 1.1);
+        if (b && blow) { b.fly = true; b.shatter = null; b.v.set(wv.x * .5 + 2, 3.5 + Math.random() * 2, wv.z * .5); }
+        else if (b && it.kind === 'thatch') for (let i = 0; i < 10; i++) shard(b.o.position, new V3(wv.x * .4 + (Math.random() - .5) * 2, 1 + Math.random() * 2, (Math.random() - .5) * 2), new V3(.012, .006, .2 + Math.random() * .2), 0xb59a5c, 1.4, 1.1);
         if (!quiet) events.push({ t: T, what: 'roof:lost' });
       }
       // die nächsten Kandidaten flattern schon im Wind
@@ -966,7 +1066,7 @@ window.HausSchaden = function HausSchaden(ctx) {
       for (let i = roof.lost; i < Math.min(N, roof.lost + 4); i++) {
         const it = roof.order[i]; it.flapA = i - roof.lost < nf ? amp * S * (.35 + .65 * gust) * (.55 + .45 * Math.sin(T * (roof.kind === 'tin' ? 9 : 13) + it.ph)) : 0;
       }
-      roof.hinges.forEach(hg => { const kk = clamp((T - hg.t0) / hg.dur); hg.cur = hg.ang * (kk < 1 ? kk * kk : 1 + .05 * Math.sin((T - hg.t0 - hg.dur) * 14) * Math.exp(-(T - hg.t0 - hg.dur) * 4)); });
+      roof.hinges.forEach(hg => { const kk = clamp((T - hg.t0) / hg.dur); hg.cur = hg.ang * (kk < 1 ? Math.max(kk * kk, hg.preT != null ? .14 * clamp(T - hg.preT) : 0) : 1 + .05 * Math.sin((T - hg.t0 - hg.dur) * 14) * Math.exp(-(T - hg.t0 - hg.dur) * 4)); });
       poseRoof(A.roofSag * .2 * windP);
     }
     bodies.forEach(b => stepBody(b, dt));
@@ -996,7 +1096,9 @@ window.HausSchaden = function HausSchaden(ctx) {
       const piv = new THREE.Group(); piv.userData.own = true; piv.position.set((x0 + x1) / 2, P.h, P.t / 2); wl.fr.fg.add(piv);
       col.forEach(pc => piv.attach(pc.g));
       wl.flap = { piv, ph: 0 };
-      events.push({ t: T, what: 'wall:tin:flap' });
+      piv.updateMatrixWorld(true);
+      const at = new THREE.Box3().setFromObject(piv).getCenter(new V3());
+      events.push({ t: T, what: 'wall:tin:flap', at: { x: at.x, y: at.y, z: at.z } });
     }
     if (wl.flap && !wl.flap.gone) {
       const S = STORM.value, g = clamp(windAt(-3, 2, ctx.time()) - .5);
@@ -1019,11 +1121,11 @@ window.HausSchaden = function HausSchaden(ctx) {
     top.position.set(wp.x - .1, wp.y + len * .2, wp.z + .1); debrisG.add(top);
     release(top, { v: new V3(-.6, .2, .5), w: new V3(1.5, 0, -1), buoy: 1.4 });
     for (let i = 0; i < 6; i++) shard(new V3(wp.x, wp.y, wp.z), new V3((Math.random() - .5) * 2, Math.random() * 2, (Math.random() - .5) * 2), new V3(.02, .02, .12 + Math.random() * .1), 0xc9b27a, 0, 1.2);
-    events.push({ t: T, what: 'found:stilt' });
+    events.push({ t: T, what: 'found:stilt', at: { x: wp.x, y: wp.y, z: wp.z } });
   }
 
   function reset() {
-    on = false; ff = false; schedule.length = 0; bodies.length = 0; events = []; hitsT = -1;
+    on = false; ff = false; hold = false; pending.clear(); schedule.length = 0; bodies.length = 0; events = []; hitsT = -1;
     Object.keys(wallGone).forEach(k => delete wallGone[k]);
     if (tilts.length) { tiltApply(0); tilts.length = 0; } tiltNow = 0; tiltTarget = 0;
     // Originale zurück an ihren Platz
@@ -1044,6 +1146,34 @@ window.HausSchaden = function HausSchaden(ctx) {
     puffs.forEach(p => { p.sp.visible = false; });
     U.uFloodY.value = -99; U.uTideY.value = -99; U.uWetK.value = 0; U.uAge.value = 0;
     A = null;
+  }
+
+  // V4: ein zusammenhängendes Stück Dach vorn (gut sichtbar) gezielt wegreißen. tearSpot wählt es aus und sagt, wo es liegt.
+  let tearSel = null;
+  function tearSpot() {
+    if (!on || !roof || roof.kind === 'flat' || roof.collapsed) return null;
+    const free = roof.items.filter(it => it.patch && !it.o.userData.released);
+    free.forEach(it => { it.wp = it.o.getWorldPosition(new V3()); });
+    const front = free.filter(it => it.side === 'tuer'), list = front.length ? front : free;
+    if (!list.length) return null;
+    const mid = list.reduce((s, it) => s.add(it.wp), new V3()).divideScalar(list.length);
+    const aim = mid.clone(); aim.x -= .8;
+    const seed = list.reduce((b, it) => (it.wp.distanceToSquared(aim) < b.wp.distanceToSquared(aim) ? it : b));
+    const n = roof.kind === 'tin' ? 2 : roof.kind === 'tile' ? 14 : 9;
+    tearSel = list.slice().sort((a, b) => a.wp.distanceToSquared(seed.wp) - b.wp.distanceToSquared(seed.wp)).slice(0, n);
+    const c = tearSel.reduce((s, it) => s.add(it.wp), new V3()).divideScalar(tearSel.length);
+    const r = Math.max(.35, ...tearSel.map(it => it.wp.distanceTo(c))) + .2;
+    return { x: c.x, y: c.y, z: c.z, r };
+  }
+  function tear() {
+    if (!tearSel || !roof) return;
+    tearSel.forEach((it, i) => schedule.push({ t: T + i * .04, fn: () => {
+      glow(it.o);   // die weggerissenen Teile leuchten warm, damit man sie im Flug verfolgen kann
+      const b = release(it.o, { v: new V3(.5 + Math.random() * .9, 2.4 + Math.random() * 1.4, .5 + Math.random() * .9), w: new V3((Math.random() - .5) * 6, (Math.random() - .5) * 4, (Math.random() - .5) * 6),
+        buoy: it.kind === 'thatch' ? 1.6 : it.kind === 'tin' ? .55 : .45, windK: it.kind === 'thatch' ? .35 : it.kind === 'tin' ? .5 : .08, shatter: null });
+      if (b && blow) { b.fly = true; b.v.set(5 + Math.random() * 3, 5 + Math.random() * 3, 1 + Math.random() * 2); }
+    } }));
+    tearSel = null;
   }
 
   /* ================= 9) Auskunft für Simulation und Ergebnis ================= */
@@ -1079,8 +1209,8 @@ window.HausSchaden = function HausSchaden(ctx) {
   function info() {
     if (!on) return { active: false };
     const wallsOut = {}; walls.forEach(wl => { wallsOut[wl.P.side] = { damage: +wl.dmg.toFixed(2), breaches: wl.fired.filter(Boolean).length }; });
-    return { active: true, hours: Math.round(Math.max(hW, hF)), walls: wallsOut, roofLost: roof ? roof.lost || 0 : 0, roofCollapsed: !!(roof && roof.collapsed), tilt: +(tiltNow * 180 / Math.PI).toFixed(1), tide: +tide.toFixed(2), events: events.slice(-12) };
+    return { active: true, hours: Math.round(Math.max(hW, hF)), walls: wallsOut, roofLost: roof ? roof.lost || 0 : 0, roofCollapsed: !!(roof && roof.collapsed), tilt: +(tiltNow * 180 / Math.PI).toFixed(1), pending: [...pending.keys()], tide: +tide.toFixed(2), events: events.slice(-12) };
   }
 
-  return { prepare, begin, reset, step: dt => step(Math.min(dt, .05)), info, summary, patchMat };
+  return { prepare, begin, reset, step: dt => step(Math.min(dt, .05)), setHold: v => { hold = !!v; }, setBlow: v => { blow = !!v; }, setStaged: v => { staged = !!v; if (!staged) [...pending.keys()].forEach(play); }, play, hint, hintTear, tearSpot, tear, info, summary, patchMat };
 };
