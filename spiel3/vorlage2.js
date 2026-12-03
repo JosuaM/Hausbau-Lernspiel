@@ -50,7 +50,7 @@
   // Der Kreis: Kosten oder Verbreitung, daneben in einem Satz, was die Zahl bedeutet
   function kreis(option) {
     const entry = option.usage && option.usage.real;
-    const zeile = el('div', 'v2-zahl'), ring = el('div', 'rb'); ring.innerHTML = ringSvg(entry ? entry.value : 0);
+    const zeile = el('div', 'v2-zahl'), ring = el('div', 'rb'); ring.innerHTML = ringSvg(entry ? entry.value : 0, entry);
     ring.style.setProperty('--len', String(RING_LEN));
     const num = el('span', 'num');
     num.append(el('b', entry && entry.label ? 'is-label' : null, !entry ? '–' : entry.label || `${fmt(entry.value)} %`));

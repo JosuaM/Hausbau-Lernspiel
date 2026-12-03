@@ -1,0 +1,149 @@
+/* „Josua’s Varianten“, Vorlage 3: Aufbau wie Vorlage 1 (siehe vorlage3.js), Oberfläche in Glasoptik. Das Bild dahinter bleibt
+   sichtbar, nur unscharf. Zur Unterscheidung: Infos (Infotafel, Infoboxen) liegen auf hellem Milchglas, die Bedienelemente
+   unten sind einzelne Knöpfe aus kräftigerem, leicht grauem Glas („Weiter“ dunkelgrau). Knopfgröße = html[data-knopf], umzustellen im Entwicklermenü (Taste E). */
+html[data-vorlage="v3"] {
+  --v3-leiste: 9.6rem;      /* Höhe der Knöpfe unten */
+  --v3-breite: 100%;        /* Breite der ganzen Knopfreihe */
+  --v3-nav: 13rem;          /* Breite von Zurück und Weiter */
+  --v3-symbol: 3.9rem;      /* Icon in den Auswahlknöpfen */
+  --v3-schrift: .98rem;     /* Name in den Auswahlknöpfen */
+  --v3-kreis: 3.2rem;       /* Pfeilkreis in Zurück und Weiter */
+  --v3-flut: 20rem;         /* Breite von „Flut starten“ */
+  --v3-info: 27rem;         /* Breite der Infotafel */
+  --v3-rand: .9rem;         /* Abstand zum Bildrand */
+  --v3-luft: .6rem;         /* Abstand zwischen den Knöpfen */
+  --v3-ecke: 1.1rem;
+  /* helles Milchglas: Infos */
+  --v3-hell: linear-gradient(125deg, rgba(255, 255, 255, .34), rgba(255, 255, 255, 0) 42%), linear-gradient(165deg, rgba(255, 255, 255, .52), rgba(244, 247, 250, .34));
+  --v3-hell-kante: rgba(255, 255, 255, .65);
+  /* kräftigeres, leicht graues Glas: Bedienung */
+  --v3-knopfglas: linear-gradient(125deg, rgba(255, 255, 255, .45), rgba(255, 255, 255, 0) 45%), linear-gradient(180deg, rgba(246, 247, 249, .84), rgba(222, 226, 230, .76));
+  --v3-knopfkante: rgba(255, 255, 255, .9);
+  --v3-glas: blur(.95rem) saturate(1.7) brightness(1.06);
+  --v3-schatten: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -1px 0 rgba(255, 255, 255, .14), 0 .7rem 2rem rgba(8, 16, 28, .26);
+}
+html[data-vorlage="v3"][data-knopf="mittel"] { --v3-leiste: 7.8rem; --v3-breite: 70rem; --v3-nav: 10.5rem; --v3-symbol: 3.05rem; --v3-schrift: .9rem; --v3-kreis: 2.6rem; --v3-flut: 17rem; --v3-ecke: .95rem; }
+html[data-vorlage="v3"][data-knopf="klein"] { --v3-leiste: 6.3rem; --v3-breite: 55rem; --v3-nav: 8.4rem; --v3-symbol: 2.35rem; --v3-schrift: .8rem; --v3-kreis: 2.1rem; --v3-flut: 14rem; --v3-ecke: .8rem; --v3-luft: .5rem; }
+html[data-vorlage="v3"] .progress { display: none; }
+
+/* Die Flächen bleiben beim Seitenwechsel stehen, nur ihr Inhalt blendet um */
+.view.v3, .view.v3.is-leaving { animation: none; }
+
+/* ---------- Unten: Zurück | Auswahl | Weiter, jeder Knopf eine eigene Glasscheibe ---------- */
+.v3-leiste { position: absolute; left: 50%; translate: -50% 0; bottom: var(--v3-rand); width: min(var(--v3-breite), 100% - 2 * var(--v3-rand)); height: var(--v3-leiste); display: grid; grid-template-columns: var(--v3-nav) minmax(0, 1fr) var(--v3-nav); gap: var(--v3-luft); }
+.v3-mitte { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--v3-luft); }
+
+.v3-feld, .v3-nav { overflow: hidden; pointer-events: auto; color: #2c333b; background: var(--v3-knopfglas); border: 1px solid var(--v3-knopfkante); border-radius: var(--v3-ecke); box-shadow: var(--v3-schatten); backdrop-filter: var(--v3-glas); -webkit-backdrop-filter: var(--v3-glas); }
+.v3-feld { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; padding: .5rem; text-align: center; transition: background .2s, color .2s, border-color .2s, scale .12s ease; }
+.v3-feld::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: .32rem; background: var(--accent); transform: scaleX(0); transition: transform .3s cubic-bezier(.2, .7, .2, 1); }
+.v3-feld.is-on { color: var(--ink); background: #fff; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--v3-schatten); }
+.v3-feld.is-on::before { transform: scaleX(1); }
+.v3-feld:focus { outline: none; }
+.v3-icon { display: grid; place-items: center; width: var(--v3-symbol); height: var(--v3-symbol); flex: none; transition: color .2s, transform .3s cubic-bezier(.2, .7, .2, 1); }
+.v3-icon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.v3-icon svg .f { fill: currentColor; fill-opacity: .18; }
+.v3-feld.is-on .v3-icon { color: var(--accent); transform: translateY(-.12rem); }
+.v3-feld strong { font-size: var(--v3-schrift); line-height: 1.2; font-weight: 640; }
+
+/* Zurück und Weiter */
+.v3-nav { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; padding: .5rem; font-weight: 640; font-size: calc(var(--v3-schrift) + .04rem); line-height: 1.2; text-align: center; transition: background .2s, color .2s, opacity .2s, scale .12s ease; }
+.v3-nav:focus-visible { outline: 2px solid var(--accent); outline-offset: -.3rem; }
+.v3-pfeil { display: grid; place-items: center; width: var(--v3-kreis); height: var(--v3-kreis); border-radius: 50%; border: 1.5px solid currentColor; transition: transform .2s cubic-bezier(.2, .7, .2, 1); }
+.v3-pfeil svg { width: 45%; height: 45%; }
+.v3-zurueck .v3-pfeil { color: #2c333b; background: #c3c8ce; border-color: #c3c8ce; }
+.v3-weiter { color: #fff; background: linear-gradient(180deg, rgba(93, 100, 109, .94), rgba(58, 64, 71, .96)); border-color: rgba(255, 255, 255, .45); }
+.v3-weiter .v3-pfeil { color: #2b3038; background: #fff; border-color: #fff; }
+.v3-weiter:disabled { color: rgba(17, 26, 36, .38); background: var(--v3-knopfglas); border-color: var(--v3-knopfkante); cursor: default; }
+.v3-weiter:disabled .v3-pfeil { color: inherit; background: transparent; border-color: currentColor; }
+
+/* ---------- Links: Infotafel. Die Fahrt steuert vorlage3.js, damit sie nie mitten drin abbricht ---------- */
+.v3-info { position: absolute; left: var(--v3-rand); top: var(--v3-rand); bottom: calc(var(--v3-leiste) + 2 * var(--v3-rand)); width: var(--v3-info); display: flex; flex-direction: column; gap: 1rem; padding: 1.5rem 1.7rem 1.3rem; overflow: hidden; pointer-events: auto; background: var(--v3-hell); border: 1px solid var(--v3-hell-kante); border-radius: var(--v3-ecke); box-shadow: var(--v3-schatten); backdrop-filter: var(--v3-glas); -webkit-backdrop-filter: var(--v3-glas); text-shadow: 0 0 .6rem rgba(255, 255, 255, .6); transform: translateX(calc(-100% - 3rem)); visibility: hidden; }
+.v3-info > * { flex: none; }
+.v3-info.is-weg * { animation-play-state: paused !important; }
+
+/* Gleicher Aufbau in Infotafel und Pop-up: Überschrift, Strich, Frage und Antwort */
+.v3-ueber h2 { font-size: 1.75rem; line-height: 1.12; font-weight: 700; letter-spacing: -.005em; text-transform: uppercase; hyphens: auto; overflow-wrap: break-word; }
+.v3-strich { height: .18rem; margin: -.15rem 0 .1rem -1.7rem; background: rgba(17, 26, 36, .42); transform-origin: left; }
+.v3-strich.v3-auf { animation-name: v3-ziehen; }
+.v3-teil { display: flex; flex-direction: column; gap: .35rem; }
+.v3-teil h3 { font-size: 1.05rem; line-height: 1.3; font-weight: 700; }
+.v3-teil p { font-size: .94rem; line-height: 1.5; color: var(--ink); }
+.v3-wie { margin-top: .7rem; gap: .65rem; }
+
+/* Unten: Kreis links, „Mehr Infos“ rechts */
+.v3-fuss { margin-top: auto; display: flex; align-items: flex-end; gap: .9rem; }
+.v3-zahl { flex: 1; min-width: 0; display: flex; align-items: center; gap: .75rem; }
+.v3-zahl p { font-size: .76rem; line-height: 1.3; color: var(--ink); font-weight: 560; }
+.v3-info .rb { width: 5.6rem; height: 5.6rem; }
+.v3-info .rb .disc { fill: rgba(255, 255, 255, .66); }
+.v3-info .rb .num b { font-size: 1.12rem; } .v3-info .rb .num b.is-label { font-size: .84rem; }
+.v3-zahl .arc { animation: v3-ring 1.1s cubic-bezier(.2, .7, .2, 1) var(--d, 0s) backwards; }
+.v3-mehr { display: flex; align-items: center; gap: .5rem; flex: none; min-height: 3.2rem; padding: 0 1.1rem 0 1.25rem; border: 1px solid rgba(255, 255, 255, .45); border-radius: .8rem; color: #fff; font-weight: 640; font-size: .96rem; background: linear-gradient(180deg, rgba(93, 100, 109, .94), rgba(58, 64, 71, .96)); box-shadow: var(--v3-schatten); text-shadow: none; transition: transform .12s ease; }
+.v3-mehr svg { width: 1.15rem; height: 1.15rem; }
+
+/* ---------- Querschnitt: Zeichnung mit Beschriftung darauf ---------- */
+.v3-zeichnung { position: relative; width: 100%; aspect-ratio: 360 / 270; container-type: inline-size; overflow: hidden; border-radius: .8rem; box-shadow: 0 0 0 1px rgba(255, 255, 255, .7), 0 .4rem 1.2rem rgba(10, 18, 28, .18); background: #eef2f1; text-shadow: none; }
+.v3-zeichnung svg { display: block; width: 100%; height: 100%; }
+.v3-bauteil, .v3-stueck { transform-box: fill-box; transform-origin: 50% 100%; animation: v3-bauen .55s cubic-bezier(.25, 1.35, .45, 1) var(--d) backwards; }
+.v3-stueck { animation-delay: calc(var(--d) + var(--n) * .07s); }
+.v3-zeiger path { fill: none; stroke: #1d1a16; stroke-width: 1.3; stroke-dasharray: 1; animation: v3-linie .3s ease-out var(--d) backwards; }
+.v3-zeiger path.halo { stroke: #fff; stroke-width: 3.8; }
+.v3-zeiger circle { fill: #fff; stroke: #1d1a16; stroke-width: 2.2; transform-box: fill-box; transform-origin: center; animation: v3-punkt .3s cubic-bezier(.25, 1.6, .45, 1) var(--d) backwards; }
+.v3-schild { position: absolute; left: 63.6%; width: 35%; transform: translateY(-50%); display: flex; flex-direction: column; gap: .1em; padding: 1.3cqw 1.8cqw; border-radius: .25rem; background: rgba(255, 255, 255, .95); box-shadow: 0 .15rem .5rem rgba(10, 18, 28, .18); animation: v3-schild .4s cubic-bezier(.25, 1.3, .45, 1) var(--d) backwards; }
+.v3-schild b { font-size: 3.45cqw; line-height: 1.2; font-weight: 700; }
+.v3-schild span { font-size: 3.1cqw; line-height: 1.22; color: var(--ink-2); }
+
+/* ---------- Nacheinander erscheinen ---------- */
+.v3-auf { animation: v3-auf .5s cubic-bezier(.2, .75, .25, 1) var(--d) backwards; }
+.v3 { --basis: .1s; }
+.v3.is-erst { --basis: .75s; }
+.v3.is-erst .v3-leiste { animation: v3-von-unten .55s cubic-bezier(.2, .75, .2, 1) .3s backwards; }
+.v3-feld > * { animation: v3-plopp .45s cubic-bezier(.25, 1.45, .45, 1) calc(var(--basis) + var(--i) * .15s) backwards; }
+.v3.is-erst .v3-nav > *, .v3.v3-haus .v3-weiter > * { animation: v3-plopp .45s cubic-bezier(.25, 1.45, .45, 1) calc(var(--basis) + .65s) backwards; }
+
+.v3 .toast { bottom: calc(var(--v3-leiste) + 2 * var(--v3-rand)); }
+
+/* ---------- Vorschau: unten „Zurück“ und „Flut starten“ ---------- */
+.v3-sockel { position: absolute; bottom: var(--v3-rand); height: var(--v3-leiste); display: grid; }
+.v3-links { left: var(--v3-rand); width: var(--v3-nav); }
+.v3-mitte-unten { left: 50%; width: var(--v3-flut); translate: -50% 0; }
+.v3.is-erst .v3-sockel { animation: v3-von-unten .55s cubic-bezier(.2, .75, .2, 1) .3s backwards; }
+
+/* ---------- Vorschau: Strich vom Bauteil zur Infobox (marken.js) ---------- */
+.v3-marken { position: absolute; inset: 0; pointer-events: none; }
+.v3-striche { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.v3-zug path { fill: none; stroke: rgba(255, 255, 255, .92); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; stroke-dasharray: 1; }
+.v3-zug path.halo { display: none; }
+.v3-zug circle { fill: rgba(255, 255, 255, .95); stroke: none; transform-box: fill-box; transform-origin: center; }
+.v3-marke { position: absolute; display: flex; align-items: center; gap: .75rem; width: 15.5rem; min-height: 4.6rem; padding: .75rem 1rem .75rem .8rem; text-align: left; pointer-events: auto; background: var(--v3-hell); backdrop-filter: var(--v3-glas); -webkit-backdrop-filter: var(--v3-glas); border: 1px solid var(--v3-hell-kante); border-radius: var(--v3-ecke); box-shadow: var(--v3-schatten); visibility: hidden; transition: scale .12s ease; }
+.v3-marke:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.v3-marke-bild { display: grid; place-items: center; flex: none; width: 2.7rem; height: 2.7rem; color: var(--accent); }
+.v3-marke-bild svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.v3-marke-bild svg .f { fill: currentColor; fill-opacity: .16; }
+.v3-marke-text { min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
+.v3-marke small { font-size: .66rem; font-weight: 650; letter-spacing: .13em; text-transform: uppercase; color: var(--ink-2); }
+.v3-marke strong { font-size: .96rem; line-height: 1.22; font-weight: 660; overflow-wrap: break-word; hyphens: auto; }
+/* Nacheinander: Punkt, Strich, Box */
+.v3-zug { visibility: hidden; }
+.v3-marken.is-da .v3-zug, .v3-marken.is-da .v3-marke { visibility: visible; }
+.v3-marken.is-da .v3-zug circle { animation: v3-punkt .35s cubic-bezier(.25, 1.6, .45, 1) calc(var(--i) * .28s) backwards; }
+.v3-marken.is-da .v3-zug path { animation: v3-linie .35s ease-out calc(var(--i) * .28s + .15s) backwards; }
+.v3-marken.is-da .v3-marke { animation: v3-auftauchen .4s cubic-bezier(.25, 1.3, .45, 1) calc(var(--i) * .28s + .4s) backwards; }
+@keyframes v3-auftauchen { from { opacity: 0; transform: scale(.85); } }
+.v3.is-leaving .v3-marken { animation: v3-weg .2s ease-in both; }
+
+/* Seitenwechsel: Inhalt blendet aus, nichts mehr antippbar */
+.view.v3.is-leaving, .view.v3.is-leaving * { pointer-events: none !important; }
+.v3.is-leaving .v3-feld > * { animation: v3-weg .2s ease-in both; }
+
+@keyframes v3-auf { from { opacity: 0; transform: translateY(.7rem); } }
+@keyframes v3-weg { to { opacity: 0; } }
+@keyframes v3-plopp { from { opacity: 0; transform: translateY(.8rem) scale(.7); } }
+@keyframes v3-bauen { from { opacity: 0; transform: translateY(-14px) scale(.88); } }
+@keyframes v3-linie { from { stroke-dashoffset: 1; opacity: 0; } }
+@keyframes v3-punkt { from { transform: scale(0); } }
+@keyframes v3-schild { from { opacity: 0; transform: translate(.8rem, -50%) scale(.85); } }
+@keyframes v3-ziehen { from { transform: scaleX(0); } }
+@keyframes v3-ring { from { stroke-dashoffset: var(--len); } }
+@keyframes v3-von-unten { from { transform: translateY(125%); } }
+@media (prefers-reduced-motion: reduce) { .v3 *, .v3 { animation-duration: .01s !important; animation-delay: 0s !important; } }

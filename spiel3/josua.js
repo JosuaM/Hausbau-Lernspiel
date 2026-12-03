@@ -144,6 +144,9 @@ async function ensureStage(ground) {
   stageGround = ground; whiteNow = false; floodOn = false; lastRun = -1;
   attachPick(stageCanvas);
   stageBusy = false;
+  // Jede Auswahl einmal vorab zeichnen, damit später beim Antippen nichts ruckelt
+  const alle = Math.max(...STEPS.map(st => st.options.length));
+  stage.warmParts(Array.from({ length: alle }, (_, j) => Object.fromEntries(STEPS.map(st => [st.kind, (st.options[j] || st.options[0]).id]))));
   applyStage();
   await sleep(500);
   veil(false);
@@ -382,8 +385,17 @@ function pane(...kids) { const p = el('div', 'glass pane'); p.append(...kids); r
 
 // Ring wie in Version 2: Anteil der Haushalte, die so bauen
 const RING_R = 44, RING_LEN = 2 * Math.PI * RING_R;
-function ringSvg(value) {
-  return `<svg viewBox="0 0 110 110" aria-hidden="true"><circle class="disc" cx="55" cy="55" r="40"/><circle class="track" cx="55" cy="55" r="${RING_R}"/><circle class="arc" cx="55" cy="55" r="${RING_R}" stroke-dasharray="${RING_LEN}" stroke-dashoffset="${RING_LEN * (1 - Math.min(100, value) / 100)}" transform="rotate(-90 55 55)"/></svg>`;
+// Farbe des Rings nach Füllung: unter einem Achtel rot, unter einem Drittel gelb, darüber grün. Bei Kosten umgekehrt.
+const ringStufe = (value, geld) => (value < 12.5 ? (geld ? 'is-gruen' : 'is-rot') : value < 100 / 3 ? 'is-gelb' : geld ? 'is-rot' : 'is-gruen');
+const istGeld = entry => !!entry && /€/.test(`${entry.label || ''}`);
+// Zeichen hinter der Zahl: Geldscheine bei Kosten, sonst ein Haus (Anteil der Haushalte)
+const RING_ZEICHEN = {
+  geld: '<g class="zeichen is-geld"><rect x="29" y="37" width="46" height="27" rx="4"/><rect x="35" y="46" width="46" height="27" rx="4"/><circle cx="58" cy="59.5" r="7"/><path d="M42 59.500h.01M74 59.500h.01"/></g>',
+  haus: '<g class="zeichen"><path d="M30 55L55 33l25 22M37 50v26h36V50M49 76V62h12v14"/></g>',
+};
+function ringSvg(value, entry) {
+  const geld = istGeld(entry);
+  return `<svg viewBox="0 0 110 110" aria-hidden="true"><circle class="disc" cx="55" cy="55" r="40"/><circle class="track" cx="55" cy="55" r="${RING_R}"/>${entry ? RING_ZEICHEN[geld ? 'geld' : 'haus'] : ''}<circle class="arc ${ringStufe(value, geld)}" cx="55" cy="55" r="${RING_R}" stroke-dasharray="${RING_LEN}" stroke-dashoffset="${RING_LEN * (1 - Math.min(100, value) / 100)}" transform="rotate(-90 55 55)"/></svg>`;
 }
 
 /* ---------- Stopps in der Simulation ---------- */
@@ -666,7 +678,7 @@ function optionInfo(step, option) {
   }
   if (option.hint) { const det = el('details', 'more'); det.append(el('summary', null, 'Gut zu wissen'), el('p', 'infotext', option.hint)); parts.push(det); }
   const entry = option.usage && option.usage.real, value = entry ? entry.value : 0;
-  const ring = el('div', 'ring is-on'), rb = el('div', 'rb'); rb.innerHTML = ringSvg(value);
+  const ring = el('div', 'ring is-on'), rb = el('div', 'rb'); rb.innerHTML = ringSvg(value, entry);
   const n2 = el('span', 'num');
   if (!entry) n2.append(el('b', null, '–')); else if (entry.label) n2.append(el('b', 'is-label', entry.label)); else n2.append(el('b', null, `${fmt(value)} %`));
   rb.append(n2); ring.append(rb, el('p', 'txt', !entry ? 'Keine Daten' : entry.note || entry.line || `der Haushalte in ${SCEN.region} bauen so`));
@@ -895,7 +907,8 @@ function jumpTo(page) {
 var devSync = () => {};   // „var“: show() ruft es auf, das Menü ersetzt es durch seinen Abgleich
 {
   const KEY = 'hausbau.dev.josua';
-  const DEFAULTS = { bau: 'aufbau', sx: 'zeichnung', rim: '#ffffff', k: 0, focus: false, fk: 1, ...Varianten.DEFAULTS };
+  const DEFAULTS = { bau: 'aufbau', sx: 'zeichnung', rim: '#ffffff', k: 0, focus: false, fk: 1, akzent: '#4b535d', ...Varianten.DEFAULTS };
+  const AKZENTE = [['#4b535d', 'Grau'], ['#b5622e', 'Orange'], ['#2f6fde', 'Blau'], ['#3f8a5a', 'Grün'], ['#1f7a8c', 'Petrol']];
   const cfg = { ...DEFAULTS };
   try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* ohne Speicher: Standardwerte */ }
   const root = document.documentElement;
@@ -908,6 +921,8 @@ var devSync = () => {};   // „var“: show() ruft es auf, das Menü ersetzt es
     on('[data-goto]', d => d.goto === state.page);
     box.classList.toggle('is-fest', !!(Varianten.on && Varianten.get(cfg.vorlage).fest));
     on('[data-vorlage]', d => d.vorlage === Varianten.get(cfg.vorlage).id);
+    box.classList.toggle('has-groessen', !!(Varianten.on && Varianten.get(cfg.vorlage).groessen));
+    on('[data-knopf]', d => d.knopf === cfg.knopf);
     on('[data-glanz]', d => (d.glanz === 'an') === cfg.glanz);
     on('[data-vpos]', d => d.vpos === cfg.vpos);
     on('[data-vstil]', d => d.vstil === cfg.vstil);
@@ -915,7 +930,9 @@ var devSync = () => {};   // „var“: show() ruft es auf, das Menü ersetzt es
     on('[data-sx]', d => d.sx === cfg.sx);
     on('[data-rim]', d => (d.rim === 'aus' ? cfg.k === 0 : cfg.k > 0 && d.rim === cfg.rim.toLowerCase()));
     on('[data-focus]', d => (d.focus === 'an') === cfg.focus);
-    $('input[type=color]', box).value = cfg.rim;
+    on('[data-akzent]', d => d.akzent === cfg.akzent.toLowerCase());
+    $('input[data-akzentfarbe]', box).value = cfg.akzent;
+    $('input[data-rimfarbe]', box).value = cfg.rim;
     $('input[data-k]', box).value = Math.round(cfg.k * 100);
     $('.dv-pct', box).textContent = `${Math.round(cfg.k * 100)} %`;
     $('input[data-fk]', box).value = Math.round(cfg.fk * 100);
@@ -928,10 +945,12 @@ var devSync = () => {};   // „var“: show() ruft es auf, das Menü ersetzt es
     root.dataset.vorlage = v ? v.id : '';
     root.dataset.vpos = v && v.fest ? '' : cfg.vpos;
     root.dataset.vstil = v && v.fest ? '' : cfg.vstil;
+    root.dataset.knopf = v && v.groessen ? cfg.knopf : '';
     root.dataset.glanz = eff.glanz ? 'an' : 'aus';
     root.dataset.bau = eff.bau;   // 'aufbau' oder 'wolke'
     root.dataset.schnitt = eff.sx === '3d' ? '3d' : 'zeichnung';
     root.dataset.focus = eff.focus ? 'an' : 'aus';
+    root.style.setProperty('--accent', cfg.akzent);        // gilt immer, auch bei festen Vorlagen
     root.style.setProperty('--rim-rgb', rgb(eff.rim));
     root.style.setProperty('--rim-k', eff.k);
     root.style.setProperty('--focus-k', eff.fk);
@@ -939,6 +958,8 @@ var devSync = () => {};   // „var“: show() ruft es auf, das Menü ersetzt es
     sync();
     // Andere Vorlage oder andere Querschnitt-Bilder: Seite neu aufbauen; sonst nur das Bild neu ausrichten
     if (before.vorlage !== undefined && (before.vorlage !== root.dataset.vorlage || before.schnitt !== root.dataset.schnitt)) redraw();
+    // Die Infoboxen der Vorschau stehen passend zu den Knöpfen: bei anderer Größe dort neu aufbauen
+    else if (before.knopf !== undefined && before.knopf !== root.dataset.knopf && state.page === 'haus') redraw();
     else if (Varianten.on && (before.vpos !== root.dataset.vpos || before.glanz !== root.dataset.glanz)) applyStage();
   }
   function redraw() { if (view) { if (view.dispose) view.dispose(); view = null; show(); } }
@@ -950,20 +971,23 @@ var devSync = () => {};   // „var“: show() ruft es auf, das Menü ersetzt es
   function variantSections() {
     if (!Varianten.on) return '';
     return `<section><h4>Vorlage</h4>${seg('vorlage', Varianten.VORLAGEN.map(v => [v.id, v.name]))}</section>
+      <section class="dv-groessen"><h4>Knopfgröße unten</h4>${seg('knopf', Varianten.GROESSEN)}</section>
       <section class="dv-frei"><h4>Auswahl: Position</h4>${seg('vpos', Varianten.POSITIONEN)}</section>
       <section class="dv-frei"><h4>Auswahl: Darstellung</h4>${seg('vstil', Varianten.STILE)}</section>
       <section class="dv-frei"><h4>Glanz am Haus (Vorschau)</h4>${seg('glanz', [['aus', 'Aus'], ['an', 'An']])}</section>`;
   }
   function build() {
     box = el('aside'); box.id = 'devmenu'; box.hidden = true;
-    box.innerHTML = `<header><b>Entwicklermenü</b><span>E oder Esc zum Schließen</span></header>
+    box.innerHTML = `<header><b>Entwicklermenü</b><span>E oder Esc, per Touch: Ecke oben rechts halten</span></header>
       ${pageSection()}
       ${variantSections()}
+      <section><h4>Akzentfarbe (alle Vorlagen)</h4><div class="dv-seg">${AKZENTE.map(([f, name]) => `<button type="button" data-akzent="${f}"><i class="dv-punkt" style="background:${f}"></i>${name}</button>`).join('')}
+        <label class="dv-col" title="Eigene Farbe"><input type="color" data-akzentfarbe><span>Eigene</span></label></div></section>
       <section class="dv-frei"><h4>Bau-Animation</h4><div class="dv-seg"><button type="button" data-bau="aufbau">Aufbau</button><button type="button" data-bau="wolke">Wolke</button></div></section>
       <section class="dv-frei"><h4>Querschnitt-Bilder</h4><div class="dv-seg"><button type="button" data-sx="zeichnung">Zeichnung</button><button type="button" data-sx="3d">3D-Schnitt</button></div></section>
       <section class="dv-frei"><h4>Randeffekt</h4>
         <div class="dv-seg"><button type="button" data-rim="aus">Aus</button><button type="button" data-rim="#ffffff">Weiß</button><button type="button" data-rim="#000000">Schwarz</button>
-        <label class="dv-col" title="Eigene Farbe"><input type="color" value="#ffffff"><span>Farbe</span></label></div>
+        <label class="dv-col" title="Eigene Farbe"><input type="color" data-rimfarbe value="#ffffff"><span>Farbe</span></label></div>
         <div class="dv-row"><span>Stärke</span><input type="range" data-k min="0" max="200" step="5"><b class="dv-pct"></b></div>
       </section>
       <section class="dv-frei"><h4>Fokus aufs Haus</h4>
@@ -975,6 +999,8 @@ var devSync = () => {};   // „var“: show() ruft es auf, das Menü ersetzt es
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.goto) { jumpTo(b.dataset.goto); return; }
       if (b.dataset.vorlage) cfg.vorlage = b.dataset.vorlage;
+      else if (b.dataset.knopf) cfg.knopf = b.dataset.knopf;
+      else if (b.dataset.akzent) cfg.akzent = b.dataset.akzent;
       else if (b.dataset.glanz) cfg.glanz = b.dataset.glanz === 'an';
       else if (b.dataset.vpos) cfg.vpos = b.dataset.vpos;
       else if (b.dataset.vstil) cfg.vstil = b.dataset.vstil;
@@ -986,7 +1012,8 @@ var devSync = () => {};   // „var“: show() ruft es auf, das Menü ersetzt es
       else if ('reset' in b.dataset) Object.assign(cfg, DEFAULTS);
       apply();
     });
-    $('input[type=color]', box).addEventListener('input', e => { cfg.rim = e.target.value; if (cfg.k === 0) cfg.k = 1; apply(); });
+    $('input[data-rimfarbe]', box).addEventListener('input', e => { cfg.rim = e.target.value; if (cfg.k === 0) cfg.k = 1; apply(); });
+    $('input[data-akzentfarbe]', box).addEventListener('input', e => { cfg.akzent = e.target.value; apply(); });
     $('input[data-k]', box).addEventListener('input', e => { cfg.k = e.target.value / 100; apply(); });
     $('input[data-fk]', box).addEventListener('input', e => { cfg.fk = e.target.value / 100; cfg.focus = true; apply(); });
     document.body.append(box);
@@ -1002,9 +1029,22 @@ var devSync = () => {};   // „var“: show() ruft es auf, das Menü ersetzt es
     if (e.key === 'e' || e.key === 'E') { e.preventDefault(); toggle(); }
     else if (e.key === 'Escape' && box && !box.hidden) toggle(false);
   });
+  // Ohne Tastatur (Touch-Bildschirm): in der oberen rechten Ecke 1,5 Sekunden gedrückt halten
+  let halte = 0;
+  const loslassen = () => clearTimeout(halte);
+  addEventListener('pointerdown', e => {
+    loslassen();
+    if (e.clientX > innerWidth - 90 && e.clientY < 90) halte = setTimeout(() => toggle(), 1500);
+  }, true);
+  ['pointerup', 'pointercancel'].forEach(n => addEventListener(n, loslassen, true));
   devSync = sync;
   apply();
 }
+
+/* ---------- Touch ---------- */
+// Langes Drücken öffnet kein Kontextmenü; Safari zeigt den Druck-Effekt (:active) nur, wenn auf Berührungen gehört wird
+addEventListener('contextmenu', e => { if (!e.target.closest('input')) e.preventDefault(); });
+addEventListener('touchstart', () => {}, { passive: true });
 
 /* ---------- Start ---------- */
 

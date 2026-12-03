@@ -6,7 +6,6 @@
 .vsel h1 { font-size: 1.8rem; }
 .vopts { display: grid; gap: .7rem; }
 .vopt { pointer-events: auto; position: relative; min-width: 0; display: flex; align-items: center; gap: 1rem; min-height: 5rem; padding: .6rem 1rem .6rem .8rem; text-align: left; border: 2px solid transparent; border-radius: 1.1rem; background: transparent; transition: transform .12s ease, background .2s, border-color .2s, box-shadow .2s; }
-.vopt:active { transform: scale(.97); }
 .vopt:focus { outline: none; }   /* die Auswahl zeigt sich durch .is-on, kein zusätzlicher Fokusring */
 .vopt strong { font-size: 1rem; line-height: 1.25; font-weight: 640; overflow-wrap: break-word; hyphens: auto; }
 .vic { display: grid; place-items: center; flex: none; width: 3.6rem; height: 3.6rem; }

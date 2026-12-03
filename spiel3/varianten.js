@@ -14,10 +14,11 @@ const Varianten = (() => {
 
   // Neue Variante: hier eintragen und in varianten.css unter dem gleichen Namen gestalten
   const POSITIONEN = [['unten', 'Unten'], ['links', 'Links'], ['rechts', 'Rechts'], ['oben', 'Oben']];
+  const GROESSEN = [['gross', 'Groß'], ['mittel', 'Mittel'], ['klein', 'Klein']];   // Knöpfe unten, für Vorlagen mit „groessen“
   const STILE = [['kasten', 'Weißer Kasten'], ['karten', 'Einzelkarten'], ['rund', 'Runde Knöpfe'], ['dunkel', 'Dunkles Glas'], ['rand', 'Randfläche']];
-  const DEFAULTS = { vorlage: 'original', vpos: 'links', vstil: 'kasten', glanz: false };
+  const DEFAULTS = { vorlage: 'original', vpos: 'links', vstil: 'kasten', glanz: false, knopf: 'gross' };
 
-  // Eine Vorlage: { id, name, fest: { feste Einstellungen des Entwicklermenüs }, aim(stage, page, gewaehlt), buildPage(s), housePage(s) }
+  // Eine Vorlage: { id, name, fest: { feste Einstellungen des Entwicklermenüs }, groessen (Knopfgröße wählbar), aim(stage, page, gewaehlt), buildPage(s), housePage(s) }
   // „Original“ hat nichts davon: dort gilt, was im Entwicklermenü eingestellt ist.
   const VORLAGEN = [{ id: 'original', name: 'Original' }];
   const vorlage = def => VORLAGEN.push(def);
@@ -105,5 +106,5 @@ const Varianten = (() => {
     return { toast, tap: () => { toast.classList.add('is-on'); clearTimeout(timer); timer = setTimeout(() => toast.classList.remove('is-on'), 2200); } };
   }
 
-  return { on, PAGES, POSITIONEN, STILE, DEFAULTS, VORLAGEN, vorlage, get, iconSvg, aim, buildPage, housePage, floodStop };
+  return { on, PAGES, POSITIONEN, STILE, GROESSEN, DEFAULTS, VORLAGEN, vorlage, get, iconSvg, aim, buildPage, housePage, floodStop };
 })();

@@ -4159,13 +4159,30 @@ const Haus3D = (() => {
       dusts.push({ s, t0: performance.now(), size, ms });
     }
 
+    // Je Bauplatz bleiben die Materialien der Aufbau-Animation erhalten. Würden sie nach jedem Bau weggeworfen, müsste die
+    // Grafikkarte ihre Programme beim nächsten Antippen neu übersetzen, und das Bild bliebe kurz stehen.
+    const slotKits = {};
+    function slotKit(slot) {
+      if (slotKits[slot]) return slotKits[slot];
+      const plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 0), above = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+      const clips = new Map();
+      const one = m => {
+        let c = clips.get(m);
+        if (!c) { c = m.clone(); c.clippingPlanes = [plane]; c.clipShadows = true; c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; clips.set(m, c); }
+        return c;
+      };
+      return (slotKits[slot] = { plane, above, clip: m => (Array.isArray(m) ? m.map(one) : one(m)),
+        ghostMat: new THREE.MeshBasicMaterial({ color: 0xd6eaff, transparent: true, opacity: 0, depthWrite: false, clippingPlanes: [above], toneMapped: false, fog: false }),
+        ringMat: new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0, toneMapped: false, fog: false, depthWrite: false }) });
+    }
+
     function cancelBuild(slot) {
       const b = builds[slot]; if (!b) return;
       b.part.visible = true;
       b.pieces.forEach(p => p.mesh && fx.remove(p.mesh));
-      if (b.cloud) b.cloud.forEach(c => { fx.remove(c.s); c.s.material.dispose(); });
-      if (b.swaps) b.swaps.forEach(([m, orig, cl]) => { m.material = orig; [].concat(cl).forEach(x => x.dispose()); });
-      if (b.ghost) { b.ghost.parent && b.ghost.parent.remove(b.ghost); b.ghostMat.dispose(); }
+      if (b.cloud) b.cloud.forEach(c => fx.remove(c.s));      // Sprite-Materialien nicht freigeben: sonst neu übersetzen
+      if (b.swaps) b.swaps.forEach(([m, orig]) => { m.material = orig; });
+      if (b.ghost) b.ghost.parent && b.ghost.parent.remove(b.ghost);
       if (b.ring) { fx.remove(b.ring); b.ring.children.forEach(o => o.geometry.dispose()); }
       if (b.lift) b.lift.forEach(([o, , to]) => { o.position.y = to; });
       delete builds[slot];
@@ -4225,17 +4242,18 @@ const Haus3D = (() => {
       if (bb.isEmpty()) return;
       const r = rng(Math.floor(Math.random() * 1e6));
       const size = bb.getSize(new THREE.Vector3()), center = bb.getCenter(new THREE.Vector3());
-      const plane = new THREE.Plane(new THREE.Vector3(0, -1, 0), bb.min.y - .02);        // zeigt nur, was unter der Kante liegt
-      const above = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(bb.min.y - .02));     // Bauplan: nur darüber
+      const kit = slotKit(slot), { plane, above, ghostMat, ringMat } = kit;
+      plane.constant = bb.min.y - .02;          // zeigt nur, was unter der Kante liegt
+      above.constant = -(bb.min.y - .02);       // Bauplan: nur darüber
+      ghostMat.opacity = ringMat.opacity = 0;
       // Die Materialien werden erst im ersten Schritt gegen geklonte mit Schnittebene getauscht: setHouse lässt danach
       // noch schaden.prepare() laufen, das die Materialien für die Schadensanzeige ersetzt (und dabei die Ebene kopieren würde).
       part.visible = false;
-      const ghostMat = new THREE.MeshBasicMaterial({ color: 0xd6eaff, transparent: true, opacity: 0, depthWrite: false, clippingPlanes: [above], toneMapped: false, fog: false });
       const ghost = part.clone(true);
       ghost.traverse(o => { if (o.isMesh) { o.material = ghostMat; o.castShadow = o.receiveShadow = false; o.renderOrder = 5; } });
       part.parent.add(ghost);
       // leuchtende Baukante: Rahmen aus vier dünnen Leisten um das Bauteil
-      const ring = new THREE.Group(), ringMat = new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0, toneMapped: false, fog: false, depthWrite: false });
+      const ring = new THREE.Group();
       const ex = size.x / 2 + .12, ez = size.z / 2 + .12, th = .045;
       [[ex * 2 + th, th, 0, ez], [ex * 2 + th, th, 0, -ez], [th, ez * 2 + th, ex, 0], [th, ez * 2 + th, -ex, 0]].forEach(([w, d, x, z]) => {
         const m = new THREE.Mesh(new THREE.BoxGeometry(w, th * .7, d), ringMat); m.position.set(x, 0, z); m.renderOrder = 40; ring.add(m);
@@ -4257,9 +4275,9 @@ const Haus3D = (() => {
     const cutAt = (b, t) => { const k = Math.max(0, Math.min(1, (t - AS.START) / AS.RISE)); return b.y0 - .02 + (b.y1 - b.y0 + .06) * (k * k * (3 - 2 * k) * .35 + k * .65); };
     function stepAssemble(b, t, now) {
       if (!b.swaps) {
-        const clip = m => { const c = m.clone(); c.clippingPlanes = [b.plane]; c.clipShadows = true; c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; return c; };
+        const kit = slotKit(b.slot);
         b.swaps = [];
-        b.part.traverse(o => { if (o.isMesh && o.material) { const orig = o.material, cl = Array.isArray(orig) ? orig.map(clip) : clip(orig); o.material = cl; b.swaps.push([o, orig, cl]); } });
+        b.part.traverse(o => { if (o.isMesh && o.material) { const orig = o.material; o.material = kit.clip(orig); b.swaps.push([o, orig]); } });
         b.part.visible = true;
       }
       const dy = b.part.matrixWorld.elements[13] - b.ty0, cut = cutAt(b, t) + dy;
@@ -4342,7 +4360,7 @@ const Haus3D = (() => {
       for (let i = dusts.length - 1; i >= 0; i--) {
         const d = dusts[i], k = Math.min(1, (now - d.t0) / d.ms);
         d.s.scale.setScalar(d.size * (.4 + k)); d.s.material.opacity = .9 * (1 - k); d.s.position.y += .004;
-        if (k >= 1) { fx.remove(d.s); d.s.material.dispose(); dusts.splice(i, 1); }
+        if (k >= 1) { fx.remove(d.s); dusts.splice(i, 1); }
       }
     }
 
@@ -4595,8 +4613,11 @@ const Haus3D = (() => {
     let last = performance.now(), shiftNow = 0, shiftNowY = 0, landK = 0, lodAt = 0, lodTiny = null;
     const _lodV = new THREE.Vector3();
     let paused = false, whiteRoom = false, dead = false, simSpeed = 1;
+    let ruht = false;
+    function setSleep(on) { ruht = !!on; }
     function frame(now) {
       if (dead) return;
+      if (ruht) { last = now; requestAnimationFrame(frame); return; }
       adaptScale(now);
       const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = now;
       const k = 1 - Math.exp(-dt * 3.4);
@@ -4679,6 +4700,30 @@ const Haus3D = (() => {
         renderer.setRenderTarget(null); renderer.render(gradeScene, gradeCam);
       } else renderer.render(houseScene, camera);
       requestAnimationFrame(frame);
+    }
+    // Alle Bauteile einmal samt Aufbau-Animation zeichnen (während noch „Lädt“ davorliegt): So sind Programme und Texturen
+    // schon auf der Grafikkarte, und das Antippen einer neuen Auswahl hält das Bild nicht an.
+    function warmParts(configs) {
+      const keep = { ...state.cfg }, wasInit = state.init;
+      configs.forEach(cfg => {
+        setHouse(cfg, { animate: false });
+        const slots = [['platform', platformG], ['foundation', foundG], ['wall', wallG], ['roof', roofG], ['extra', extraG]], swaps = [], ghosts = [];
+        slots.forEach(([slot, grp]) => {
+          const kit = slotKit(slot), meshes = [];
+          grp.traverse(o => { if (o.isMesh && o.material) meshes.push(o); });
+          if (!meshes.length) return;
+          kit.plane.constant = 100; kit.above.constant = 100;
+          meshes.forEach(o => { swaps.push([o, o.material, o.frustumCulled]); o.material = kit.clip(o.material); o.frustumCulled = false; });
+          const g = meshes[0].clone(false); g.material = kit.ghostMat; meshes[0].parent.add(g); ghosts.push(g);
+        });
+        warmUp();
+        swaps.forEach(([o, m]) => { o.material = m; });       // einmal ohne Schnittebene …
+        ghosts.forEach(g => g.parent.remove(g));
+        warmUp();
+        swaps.forEach(([o, , culled]) => { o.frustumCulled = culled; });
+      });
+      setHouse(keep, { animate: false });
+      state.init = wasInit;                       // das erste echte Haus erscheint wie bisher ohne Animation
     }
     resize();
     // Vorwärmen: einmal alles zeichnen (auch das, was gerade außerhalb des Bildes liegt), damit Shader, Puffer und Texturen
@@ -4884,9 +4929,9 @@ const Haus3D = (() => {
     // damageInfo(): was die Flut mit diesem Haus macht (Texte und Werte je Bauteil, für Simulation und Ergebnis)
     const damageInfo = cfg => schaden ? schaden.summary(cfg || state.cfg) : null;
     const damageState = () => schaden ? schaden.info() : null;
-    return { setPartFx, setExplode, setWhiteRoom, setPaused, setSpeed, setDamageHold, setBlowAway, setDamageStaged, playDamage, hintDamage, hintRoof, roofTearSpot, tearRoof, cameraTo, pick, partSamples, project, busy, destroy, parts: { platformG, foundG, wallG, roofG, extraG }, isChar: CHAR, floodInfo, damageInfo, damageState, flut, _schaden: schaden, setHouse, focus, setView, setShift, setAuto, setFlood, setClear, setPole, setRain, setRecord, setMeadow, setDrag, snapshot, resize, state, renderer, cam, camera, fx, scene: houseScene, dyn };
+    return { setSleep, warmParts, setPartFx, setExplode, setWhiteRoom, setPaused, setSpeed, setDamageHold, setBlowAway, setDamageStaged, playDamage, hintDamage, hintRoof, roofTearSpot, tearRoof, cameraTo, pick, partSamples, project, busy, destroy, parts: { platformG, foundG, wallG, roofG, extraG }, isChar: CHAR, floodInfo, damageInfo, damageState, flut, _schaden: schaden, setHouse, focus, setView, setShift, setAuto, setFlood, setClear, setPole, setRain, setRecord, setMeadow, setDrag, snapshot, resize, state, renderer, cam, camera, fx, scene: houseScene, dyn };
   }
 
   // kit: Materialien und Bau-Helfer für die 3D-Querschnitte (schnitt3d.js), damit sie dieselben Texturen zeigen wie das Haus
-  return { create, liftOf, M, H, W, D, PARTS, kit: { Materials, boxGeo, mesh, beam, slab } };
+  return { create, liftOf, M, H, W, D, PARTS, kit: { Materials, boxGeo, mesh, beam, slab, buildRoof, ROOF_LIFT } };
 })();

@@ -15,6 +15,7 @@ const Schnitt3D = (() => {
   const IMG = { x: -90, w: 420, h: 160 }, PX = 4, CENTER_ASPECT = 240 / 160;
   const DEP = 1.2;
   const cache = {};
+  let NAH = false;                     // gerade wird für die Nahansicht gebaut
   let R = null, M_ = null, scene = null, cam = null, sun = null, root = null;
 
   function init() {
@@ -77,12 +78,58 @@ const Schnitt3D = (() => {
   }
   // Erdreich bis weit zur Seite: Schnittfläche knapp hinter z = 0, damit Teile im Boden vorn sichtbar bleiben
   function ground(g, { depth = .9, grass = true, x0 = -10, x1 = 10, back = DEP + .5 } = {}) {
+    if (NAH) {
+      // Nahansicht: ein einziger, gleichmäßiger Erdblock ohne Streifen und Schichten
+      if (back < 1) depth = .2;                      // Wände: nur eine dünne Bodenscheibe, damit die Wand groß im Bild steht
+      else if (depth === .9 || depth === .7) depth = .62;
+      const s = BX(x0, x1, -depth, 0, -back, -.012, clean('ground', '#8d7258')); s.userData.wide = true; g.add(s);
+      return;
+    }
     const s = BX(x0, x1, -depth, grass ? -.035 : 0, -back, -.012, tint('soilCut', M_.soil(), 0xa8968a)); s.userData.wide = true; g.add(s);
     // Oberfläche wie der festgetretene Hof direkt am Haus in der Szene
-    if (grass) { const gr = BX(x0, x1, -.035, 0, -back, -.012, tint('yard', M_.soil(), 0xe8dccb)); gr.userData.wide = true; g.add(gr); }
+    if (grass) { const gr = BX(x0, x1, -.035, 0, -back, -.012, NAH ? tint('yardNah', M_.earth(), 0xb9a48c) : tint('yard', M_.soil(), 0xe8dccb)); gr.userData.wide = true; g.add(gr); }
   }
+  // Gleichmäßige, fein gekörnte Fläche in hoher Auflösung für die Nahansicht (eine Kachel = 1 m)
+  const flat = {};
+  function clean(key, base, { grain = 1, pebbles = 70 } = {}) {
+    if (flat[key]) return flat[key];
+    const S = 1024, c = document.createElement('canvas'); c.width = c.height = S;
+    const x = c.getContext('2d'); x.fillStyle = base; x.fillRect(0, 0, S, S);
+    let s = 91; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const dot = (px, py, r, color) => { x.fillStyle = color; [-S, 0, S].forEach(dx => [-S, 0, S].forEach(dy => { if (px + dx > -r && px + dx < S + r && py + dy > -r && py + dy < S + r) { x.beginPath(); x.arc(px + dx, py + dy, r, 0, 7); x.fill(); } })); };
+    for (let i = 0; i < 26000 * grain; i++) dot(rnd() * S, rnd() * S, .7 + rnd() * 1.8, rnd() < .5 ? `rgba(55,36,20,${.1 + rnd() * .16})` : `rgba(255,232,200,${.07 + rnd() * .13})`);
+    for (let i = 0; i < pebbles; i++) { const px = rnd() * S, py = rnd() * S, r = 2.5 + rnd() * 4.5; dot(px + 1.5, py + 2, r, 'rgba(45,30,18,.3)'); dot(px, py, r, rnd() < .5 ? '#a8957d' : '#7b6651'); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; t.anisotropy = 8;
+    return (flat[key] = new THREE.MeshStandardMaterial({ name: `clean-${key}`, map: t, roughness: .97, envMapIntensity: .55, bumpMap: t, bumpScale: .006 }));
+  }
+  // Erdsockel der Nahansicht: weich gerundeter Hügel aus gestampftem Lehm, oben glatt verstrichen, Grasbüschel am Fuß
+  function mound(g, wb, wt, h, dep) {
+    const profile = (a, b, y0, y1, r) => {
+      const p = new THREE.Shape();
+      p.moveTo(-a, y0); p.lineTo(a, y0); p.quadraticCurveTo(a - (a - b) * .35, y0 + (y1 - y0) * .55, b + r * .4, y1 - r);
+      p.quadraticCurveTo(b, y1, b - r, y1); p.lineTo(-b + r, y1); p.quadraticCurveTo(-b, y1, -b - r * .4, y1 - r);
+      p.quadraticCurveTo(-a + (a - b) * .35, y0 + (y1 - y0) * .55, -a, y0);
+      return p;
+    };
+    const body = new THREE.ExtrudeGeometry(profile(wb, wt, 0, h, .13), { depth: dep, bevelEnabled: false, curveSegments: 14 });
+    body.translate(0, 0, -dep);
+    g.add(K.mesh(body, clean('clay', '#9a6a42', { pebbles: 120 })));
+    const cap = new THREE.ExtrudeGeometry(profile(wt + .07, wt, h - .06, h + .035, .06), { depth: dep + .03, bevelEnabled: true, bevelThickness: .012, bevelSize: .012, bevelSegments: 2, curveSegments: 10 });
+    cap.translate(0, 0, -dep - .015);
+    g.add(K.mesh(cap, clean('clayTop', '#c29a6e', { grain: .5, pebbles: 0 })));
+    let s = 5; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+    const blades = [0xb9c47a, 0x9db066, 0xc9bd7e].map((c, i) => tint(`tuft${i}`, M_.blade(), c));
+    for (let i = 0; i < 34; i++) {
+      const side = i % 2 ? 1 : -1, bx = side * (wb - .04 + rnd() * .34), bz = -rnd() * dep * .96 - .03;
+      for (let k = 0; k < 9; k++) {
+        const len = .06 + rnd() * .1, b = BX(-.006, .006, 0, len, -.002, .002, blades[(i + k) % 3]);
+        b.geometry.translate(0, len / 2, 0); b.position.set(bx + (rnd() - .5) * .08, 0, bz + (rnd() - .5) * .06); b.rotation.set((rnd() - .5) * .9, rnd() * 3, (rnd() - .5) * .9); g.add(b);
+      }
+    }
+  }
+
   // Schichtlinien auf der Schnittfläche (gestampfte Erde, Lehm)
-  const layerLine = (g, x0, x1, y, mat) => g.add(BX(x0, x1, y - .008, y + .008, -.002, .004, mat));
+  const layerLine = (g, x0, x1, y, mat) => !(NAH && /earth/.test(mat.name)) && g.add(BX(x0, x1, y - .008, y + .008, -.002, .004, mat));
 
   // Dach-Gerüst (Querschnitt quer zum Haus): Sparrenpaare bei zs, Mittelpfosten, Streben, Zugbalken
   function trussPairs(g, { half, ov, pitch, yWall, mat, round = false, zs = [-.22, -DEP + .22], r = .045 }) {
@@ -101,23 +148,96 @@ const Schnitt3D = (() => {
   // Wandstümpfe unter dem Dach
   const wallStubs = (g, half, yWall, t, mat) => { g.add(BX(-half - t / 2, -half + t / 2, 0, yWall, -DEP, 0, mat)); g.add(BX(half - t / 2, half + t / 2, 0, yWall, -DEP, 0, mat)); };
 
+  // Nahansicht der Dächer: das echte Dach des Hauses in voller Größe (K.buildRoof), vorne rechts aufgeschnitten, so dass man
+  // darunter das Gerüst sieht. Ohne das (Version 2) bleibt es bei der schmalen Scheibe quer durchs Haus.
+  const YW = .6;                                      // so hoch sind die Wandstümpfe unter dem Dach
+  function fullRoof(g, id) {
+    const W = Haus3D.W, D = Haus3D.D, H = Haus3D.H, lift = (K.ROOF_LIFT && K.ROOF_LIFT[id]) || 0, cx = id === 'concreteflat' ? .2 : -.55;
+    const r = new THREE.Group(), dy = YW - H - lift; r.position.y = dy; g.add(r);
+    const base = H + lift, at = (x, y, z) => [x, y + dy, z];
+    const wallMat = id === 'thatch' ? M_.mud() : id === 'concreteflat' ? M_.brick() : M_.plaster(), t = .22;
+    [[-W / 2, W / 2, -D / 2, -D / 2 + t], [-W / 2, W / 2, D / 2 - t, D / 2], [-W / 2, -W / 2 + t, -D / 2 + t, D / 2 - t], [W / 2 - t, W / 2, -D / 2 + t, D / 2 - t]]
+      .forEach(([a, b, c, d]) => r.add(BX(a, b, base - YW, id === 'concreteflat' ? H : base - .02, c, d, wallMat)));
+
+    if (id === 'concreteflat') {
+      const X = W / 2 + .25, Z = D / 2 + .25, con = M_.concrete();
+      r.add(BX(-X, X, H, H + .16, -Z, 0, con));
+      r.add(BX(-X, cx, H, H + .16, 0, Z, con));
+      r.add(BX(cx, X, H, H + .045, 0, Z, con));
+      for (let x = cx + .12; x < X - .03; x += .22) r.add(cyl([x, H + .085, -.02], [x, H + .085, Z - .04], .018, M_.rebar()));
+      for (let z = .12; z < Z - .03; z += .22) r.add(cyl([cx - .02, H + .11, z], [X - .04, H + .11, z], .018, M_.rebar()));
+      const ph = .22, pw = .14;
+      [[-X, X, -Z, -Z + pw], [-X, -X + pw, -Z + pw, Z - pw], [X - pw, X, -Z + pw, 0], [-X, cx, Z - pw, Z]].forEach(([a, b, c, d]) => r.add(BX(a, b, H + .16, H + .16 + ph, c, d, con)));
+      return { cam: { az: .55, pol: .82 }, marks: [at(-1.3, H + .16, .9), at(1.7, H + .11, 1.22), at(W / 2, H - .3, .9)] };
+    }
+
+    const real = K.buildRoof(id, M_).group; r.add(real);
+    const hip = id === 'tinhip', thatch = id === 'thatch';
+    const pitch = (hip ? 24 : thatch ? 40 : 30) * Math.PI / 180, p = Math.tan(pitch), ov = thatch ? .6 : .5, th = hip ? .045 : thatch ? .3 : .1;
+    const X = W / 2 + (hip ? .5 : ov), Z = D / 2 + (hip ? .5 : ov), y0 = H - (hip ? .5 : ov) * p + lift, yr = H + (D / 2) * p + lift, rl = (W - D) / 2;
+    // Vordere Dachfläche bis zur Schnittkante neu, der Rest bleibt offen
+    const front = real.children.find(o => o.userData.skin && o.userData.skin.side === 'tuer');
+    const mat = front.material; real.remove(front);
+    real.add(K.slab([[-X, y0, Z], [cx, y0, Z], [cx, yr, 0], [hip ? -rl : -X, yr, 0]], th, mat));
+    // Kleinzeug, das sonst über der offenen Stelle schweben würde
+    real.children.filter(o => !o.userData.skin && o.position.z > .15 && o.position.x > cx - .2 && o.position.y > y0 + .02 && o.position.y < yr - .05 && o.material !== M_.metal())
+      .forEach(o => real.remove(o));
+    if (thatch) real.children.filter(o => o.material === M_.bamboo() && o.geometry.type === 'CylinderGeometry' && o.position.z > .15 && o.position.y > y0 + .05).forEach(o => real.remove(o));
+
+    // Gerüst: Sparrenpaare mit Zugbalken, Pfosten und Streben, darauf die Latten längs zum First
+    const wood = thatch ? M_.bamboo() : M_.woodDark(), lath = thatch ? M_.bamboo() : M_.wood(), B = thatch ? cyl : sq;
+    const ca = Math.cos(pitch), under = th / ca, roofY = z => yr - Math.abs(z) * p, rr = thatch ? .065 : .055;
+    const lastX = hip ? rl : W / 2 - .12;
+    const xs = hip ? [-rl, -rl / 3, rl / 3, rl] : [-lastX, -1.7, -.57, .57, 1.7, lastX];
+    xs.forEach(x => {
+      const drop = under + .13, ze = Z - .06;
+      [1, -1].forEach(s => r.add(B([x, roofY(ze) - drop, s * ze], [x, yr - drop, 0], rr, wood)));
+      r.add(B([x, base - .06, -D / 2], [x, base - .06, D / 2], rr, wood));
+      r.add(B([x, base - .06, 0], [x, yr - drop, 0], rr * 1.15, wood));
+      [1, -1].forEach(s => r.add(B([x, base, 0], [x, roofY(D / 4) - drop - .02, s * D / 4], rr * .75, wood)));
+    });
+    if (hip) {                                        // Gratsparren in die vier Ecken
+      [[rl, 1, 1], [rl, 1, -1], [-rl, -1, 1], [-rl, -1, -1]].forEach(([x, sx, sz]) => r.add(B([x, yr - under - .13, 0], [sx * (X - .15), y0 - under - .08, sz * (Z - .15)], rr, wood)));
+    }
+    [.16, .4, .64, .86].forEach(k => [1, -1].forEach(s => {
+      const z = Z * (1 - k), y = roofY(z) - under - .045, half = hip ? rl + (X - rl) * (1 - k) - .08 : X - .06;
+      r.add(B([-half, y, s * z], [half, y, s * z], .032, lath));
+    }));
+    r.add(B([hip ? -rl : -X + .05, yr - under - .06, 0], [hip ? rl : X - .05, yr - under - .06, 0], rr * 1.1, wood));
+    const cam = { az: .55, pol: hip ? .98 : 1.06 };
+    const onRoof = (x, z) => at(x, roofY(z) + .04, z);
+    if (hip) return { cam, marks: [onRoof(-1.6, 1.5), at(.9, roofY(Z * .6) - under - .04, Z * .6), at(xs[2], base + .45, 0)] };
+    if (thatch) return { cam, marks: [onRoof(-2, 1.3), at(.57, roofY(1.1) - under - .14, 1.1)] };
+    return { cam, marks: [onRoof(-2, 1.4), at(1.5, roofY(Z * .6) - under - .04, Z * .6), at(.57, base + .5, 0)] };
+  }
+
   const WALL_CAM = { az: -.32, pol: .92 };   // Wände: steiler von oben auf den waagerechten Schnitt
 
   /* ---------- Schnittstücke ---------- */
   const SCENES = {
     /* Fundamente */
-    earth(g) {
+    earth(g, o = {}) {
       ground(g);
       const h = .62, wb = 1.9, wt = 1.35, dep = DEP + .6;
+      if (o.nah) { mound(g, wb, wt, h, dep); return { marks: [[0, .34, 0], [-2.05, -.34, 0]], extra: [[-2.4, -.62, 0], [2.4, -.62, 0]] }; }
       g.add(prism([[-wb, 0], [wb, 0], [wt, h], [-wt, h]], -dep, 0, M_.earth()));
       const line = tint('earthLine', M_.earth(), 0x8a7258);
       [.16, .31, .46].forEach(y => { const w = wb - (wb - wt) * y / h; layerLine(g, -w + .02, w - .02, y, line); });
       g.add(BX(-wt, wt, h, h + .04, -dep, 0, tint('earthTop', M_.mud(), 0xe6d6bf)));
       return { marks: [[0, .36, 0], [-2.5, -.45, 0]], extra: [[-2.9, -.7, 0], [2.9, -.7, 0]] };
     },
-    concrete(g) {
+    concrete(g, o = {}) {
       ground(g);
       g.add(BX(-2.1, 2.1, -.13, 0, -DEP, 0, tint('chips', M_.stone(), 0xd8977a, 2.4)));
+      if (o.nah) {
+        // einzelne Ziegelsplitter an der Schnittfläche
+        let s = 7; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+        const reds = [0xffffff, 0xe6cfc2, 0xcfb2a6].map((c, i) => tint(`chip${i}`, M_.terracotta(), c));
+        for (let i = 0; i < 150; i++) {
+          const r = .018 + rnd() * .024, m = K.mesh(new THREE.DodecahedronGeometry(r), reds[i % 3], -2.06 + i / 150 * 4.12, -.115 + rnd() * .095, .002);
+          m.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3); m.scale.z = .45; g.add(m);
+        }
+      }
       g.add(BX(-2.0, 2.0, 0, .15, -DEP, 0, M_.concrete()));
       return { marks: [[-1.2, .075, 0], [-.2, -.065, 0], [.8, -.5, 0]], labels: [['BODENHÖHE', 2.0, .42, 0, 'end']], extra: [[-2.6, -.75, 0], [2.6, -.75, 0], [0, .5, 0]] };
     },
@@ -151,16 +271,28 @@ const Schnitt3D = (() => {
     },
 
     /* Wände: waagerecht oben angeschnitten (wie ein Grundriss), außen vorn, innen hinten. Kamera steiler von oben. */
-    mud(g) {
+    mud(g, o = {}) {
       ground(g, { back: .85 });
       const t = .42, h = .62, L = .58;
+      if (o.nah) {
+        // Strohhalme im Lehm, auf der Schnittfläche oben, vorn und an der Seite
+        let s = 23; const rnd = () => ((s = (s * 16807) % 2147483647) / 2147483647);
+        const straw = [0xfff0c0, 0xe6cf8c].map((c, i) => tint(`straw${i}`, M_.sack(), c));
+        for (let i = 0; i < 230; i++) {
+          const len = .025 + rnd() * .05, face = i % 3, m = BX(-len / 2, len / 2, -.0022, .0022, -.0022, .0022, straw[i % 2]);
+          if (face === 0) { m.position.set((rnd() - .5) * 2 * (L - .04), .18 + rnd() * (h - .2), .002); m.rotation.z = (rnd() - .5) * 2.4; }
+          else if (face === 1) { m.position.set((rnd() - .5) * 2 * (L - .04), h + .002, -.03 - rnd() * (t - .06)); m.rotation.y = rnd() * 3.14; }
+          else { m.position.set(-L - .002, .18 + rnd() * (h - .2), -.03 - rnd() * (t - .06)); m.rotation.set((rnd() - .5) * 2.4, Math.PI / 2, 0); }
+          g.add(m);
+        }
+      }
       g.add(BX(-L, L, .16, h, -t, 0, M_.mud()));
       g.add(BX(-L, L, 0, .16, -t, 0, tint('mudWet', M_.mud(), 0x8c7a68)));
       const line = tint('mudLine', M_.mud(), 0x9a8064);
       [.3, .45].forEach(y => layerLine(g, -L + .01, L - .01, y, line));
       return { cam: WALL_CAM, marks: [[-.25, h, -t / 2], [.25, .38, 0], [-.3, .08, 0]], labels: [['AUSSEN', .9, .1, .2, 'middle'], ['INNEN', .9, h, -t - .35, 'middle']], extra: [[-.85, -.1, .3], [.85, -.1, .3], [-.85, h, -t - .4], [.85, h, -t - .4]] };
     },
-    tin(g) {
+    tin(g, o = {}) {
       ground(g, { back: .85 });
       const h = .62, L = .58;
       // Rillen senkrecht: oben im Schnitt sieht man die Welle
@@ -171,13 +303,34 @@ const Schnitt3D = (() => {
         g.add(K.mesh(geo, M_.bamboo(), x, (h - .02) / 2, -.1));
       });
       [.18, .46].forEach(y => g.add(sq([-L, y, -.068], [L, y, -.068], .032, M_.woodDark())));
+      if (o.nah) {
+        // Strebe und oberer Riegel auf der Innenseite
+        g.add(sq([-L, h - .07, -.068], [L, h - .07, -.068], .026, M_.woodDark()));
+        g.add(sq([-.3, .2, -.115], [.3, .46, -.115], .02, M_.woodDark()));
+        return { cam: { az: Math.PI - .55, pol: 1.08 }, marks: [[-.02, .5, -.03], [.32, .32, -.165]], extra: [[-.62, -.1, .1], [.62, -.1, -.5], [0, h + .03, 0]] };
+      }
       return { cam: WALL_CAM, marks: [[-.1, h, .02], [.32, .4, -.1]], labels: [['AUSSEN', .9, .1, .2, 'middle'], ['INNEN', .9, h, -.55, 'middle']], extra: [[-.85, -.1, .3], [.85, -.1, .3], [-.85, h, -.6], [.85, h, -.6]] };
     },
-    brickwall(g) {
+    brickwall(g, o = {}) {
       ground(g, { back: .85 });
       const h = .62, L = .58, p = .035, b = .25;
-      g.add(BX(-L, L, 0, h, -p, 0, M_.plaster()));
-      g.add(BX(-L, L, 0, h, -p - b, -p, M_.brick()));
+      if (o.nah) {
+        // Außenputz treppenförmig abgeschlagen, darunter Stein für Stein im Verband mit Mörtelfugen
+        const mortar = tint('mortar', M_.concrete(), 0xd9d2c4), reds = [0xffffff, 0xe8d6cc, 0xf6e4d4, 0xd9c8c2].map((c, i) => tint(`nahBrick${i}`, M_.terracotta(), c));
+        g.add(BX(-L, L, 0, h, -p - b + .004, -p - .004, mortar));
+        const rows = 8, rh = h / rows;
+        for (let r = 0; r < rows; r++) {
+          for (let x = -L - (r % 2 ? .125 : 0), n = 0; x < L; x += .25, n++) {
+            const a = Math.max(-L, x + .006), z = Math.min(L, x + .244);
+            if (z - a > .02) g.add(BX(a, z, r * rh + .006, (r + 1) * rh - .006, -p - b, -p, reds[(r * 3 + n) % 4]));
+          }
+          const end = -L + 2 * L * Math.max(0, Math.min(1, .1 + r * .085));
+          g.add(BX(-L, end, r * rh, (r + 1) * rh, -p, 0, M_.plaster()));
+        }
+      } else {
+        g.add(BX(-L, L, 0, h, -p, 0, M_.plaster()));
+        g.add(BX(-L, L, 0, h, -p - b, -p, M_.brick()));
+      }
       g.add(BX(-L, L, 0, h, -2 * p - b, -p - b, M_.plaster()));
       return { cam: WALL_CAM, marks: [[-.36, h, -p / 2], [0, h, -p - b / 2], [.36, h, -1.5 * p - b]], labels: [['AUSSEN', .9, .1, .2, 'middle'], ['INNEN', .9, h, -.65, 'middle']], extra: [[-.85, -.1, .3], [.85, -.1, .3], [-.85, h, -.7], [.85, h, -.7]] };
     },
@@ -193,7 +346,8 @@ const Schnitt3D = (() => {
     },
 
     /* Dächer: Scheibe quer durchs Haus */
-    tinhip(g) {
+    tinhip(g, o = {}) {
+      if (o.nah) return fullRoof(g, 'tinhip');
       const half = 2.1, yW = .7;
       wallStubs(g, half, yW, .2, M_.plaster());
       const T = trussPairs(g, { half, ov: .5, pitch: 24 * Math.PI / 180, yWall: yW, mat: M_.woodDark() });
@@ -206,7 +360,8 @@ const Schnitt3D = (() => {
       g.add(cyl([0, T.ridge + off / ca + .02, .07], [0, T.ridge + off / ca + .02, -DEP - .07], .06, M_.metal()));
       return { marks: [[1.3, T.ridge - 1.3 * T.p + .17, 0], [-1.55, T.ridge - 1.55 * T.p - .05, -.22], [0, yW + .35, -.22]] };
     },
-    concreteflat(g) {
+    concreteflat(g, o = {}) {
+      if (o.nah) return fullRoof(g, 'concreteflat');
       const half = 2.1, yW = .75, t = .34, front = -.35;
       wallStubs(g, half, yW, t, M_.brick());
       g.add(BX(-half - t / 2 - .1, half + t / 2 + .1, yW, yW + .16, -DEP, front, M_.concrete()));
@@ -216,7 +371,8 @@ const Schnitt3D = (() => {
       [-.1, -.24].forEach(z => g.add(cyl([-half - .15, yW + .095, z], [half + .15, yW + .095, z], .009, M_.rebar())));
       return { marks: [[1.1, yW + .1, front], [-.6, yW + .085, -.16], [-half, yW * .5, 0]], labels: [['GEWICHT', -.6, yW + .5, 0, 'middle']] };
     },
-    tilegable(g) {
+    tilegable(g, o = {}) {
+      if (o.nah) return fullRoof(g, 'tilegable');
       const half = 2.1, yW = .7;
       wallStubs(g, half, yW, .2, M_.plaster());
       const T = trussPairs(g, { half, ov: .5, pitch: 30 * Math.PI / 180, yWall: yW, mat: M_.woodDark() });
@@ -234,7 +390,8 @@ const Schnitt3D = (() => {
       g.add(cyl([0, T.ridge + .17, .08], [0, T.ridge + .17, -DEP - .08], .09, M_.terracotta()));
       return { marks: [[1.3, T.ridge - 1.3 * T.p + .2, .05], [-1.85, T.ridge - 1.85 * T.p + .07, .04], [-.75, T.ridge - .75 * T.p - .05, -.22]] };
     },
-    thatch(g) {
+    thatch(g, o = {}) {
+      if (o.nah) return fullRoof(g, 'thatch');
       const half = 2.1, yW = .7;
       wallStubs(g, half, yW, .2, M_.mud());
       const T = trussPairs(g, { half, ov: .6, pitch: 40 * Math.PI / 180, yWall: yW, mat: M_.bamboo(), round: true, r: .05 });
@@ -266,7 +423,7 @@ const Schnitt3D = (() => {
     },
     well(g) {
       ground(g, { depth: 1.5 });
-      const gw = BX(-10, 10, -1.45, -1.05, -DEP - 2, -.006, tint('gw', M_.water(), 0xbfd0d8)); gw.userData.wide = true; g.add(gw);
+      const gw = BX(-10, 10, -1.45, -1.05, NAH ? -DEP - .5 : -DEP - 2, -.006, tint('gw', M_.water(), 0xbfd0d8)); gw.userData.wide = true; g.add(gw);
       g.add(prism([[-1.75, 0], [1.75, 0], [1.45, .45], [-1.45, .45]], -DEP - .3, 0, M_.earth()));
       g.add(BX(-1.6, 1.6, .45, .6, -DEP - .3, 0, M_.concrete()));
       // Handpumpe: Rohr bis ins Grundwasser, Pumpenkörper, Schwengel
@@ -278,7 +435,7 @@ const Schnitt3D = (() => {
       g.add(BX(.45, 1.35, .6, 1.5, -1.1, -.25, M_.tin()));
       g.add(BX(.75, 1.05, .6, 1.25, -.25, -.23, M_.woodDark()));
       g.add(K.slab([[.35, 1.62, -.15], [1.45, 1.55, -.15], [1.45, 1.55, -1.2], [.35, 1.62, -1.2]], .03, M_.tin()));
-      const w = BX(-10, 10, 0, .38, -DEP - 2, .03, M_.water()); w.userData.wide = true; w.renderOrder = 5; g.add(w);
+      const w = BX(-10, 10, 0, .38, NAH ? -DEP - .5 : -DEP - 2, .03, M_.water()); w.userData.wide = true; w.renderOrder = 5; g.add(w);
       return { marks: [[-1.25, .525, 0], [-.6, -.5, 0], [.9, 1.2, -.24]], extra: [[-2.4, -1.5, 0], [2.4, -1.5, 0]] };
     },
     vetiver(g) {
@@ -378,5 +535,117 @@ const Schnitt3D = (() => {
     return cache[id];
   }
 
-  return { get, has: id => !!SCENES[id] };
+  /* ---------- Nahansicht ---------- */
+  // Dasselbe Schnittstück groß und live: eigene Zeichenfläche in voller Bildschirmauflösung, perspektivische Kamera, der Boden
+  // als freigestellter Block (für „Mehr Infos“ der Vorlagen 3 und 4, spiel3/nahansicht.js).
+  //   const s = Schnitt3D.studio('brickwall');
+  //   parent.append(s.canvas); s.draw(w, h, flaeche, k)  → Bildschirmpunkte der Teile (.rand(ya, yb) = Umriss); flaeche = {x, y, w, h}, k = Zoom 0…1
+  //   s.dispose()
+  const WALLS = ['mud', 'tin', 'brickwall', 'ferro'];
+  function studio(id) {
+    if (!SCENES[id]) return null;
+    if (!R) init();
+    if (root) { scene.remove(root); root.traverse(o => o.geometry && o.geometry.dispose()); root = null; }
+    const g = new THREE.Group(); scene.add(g);
+    NAH = true;
+    const spec = SCENES[id](g, { nah: true }) || {};
+    NAH = false;
+    // gestreifte und fleckige Erde durch die gleichmäßige ersetzen
+    g.traverse(o => {
+      const n = o.isMesh && o.material && o.material.name;
+      if (n === 'soil') o.material = clean('ground', '#8d7258'); else if (n === 'earth') o.material = clean('clay', '#9a6a42', { pebbles: 120 });
+    });
+    g.updateMatrixWorld(true);
+    const pts = [], solid = new THREE.Box3();
+    g.traverse(o => { if (o.isMesh && !o.userData.wide) solid.union(new THREE.Box3().setFromObject(o)); });
+    (spec.extra || []).forEach(p => solid.expandByPoint(V(...p)));
+    // Boden und Wasser reichen im kleinen Bild bis zum Rand. Hier werden sie knapp neben dem Bauteil abgeschnitten, so dass
+    // ein Block im Weißen steht. Die Geometrie wird neu gebaut, damit die Textur nicht gestaucht wird.
+    const x0 = solid.min.x - .25, x1 = solid.max.x + .25;
+    g.traverse(o => {
+      const p = o.isMesh && o.userData.wide && o.geometry.parameters;
+      if (!p) return;
+      o.geometry.dispose(); o.geometry = K.boxGeo(x1 - x0, p.height, p.depth); o.position.x = (x0 + x1) / 2;
+    });
+    g.updateMatrixWorld(true);
+    // Texturen auch bei flachem Blick scharf
+    const aniso = R.capabilities.getMaxAnisotropy();
+    g.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => ['map', 'normalMap'].forEach(k => { const t = m[k]; if (t && t.anisotropy < aniso) { t.anisotropy = aniso; if (t.image) t.needsUpdate = true; } })); });
+    const all = new THREE.Box3().setFromObject(g);
+    if (!isFinite(all.min.x)) return null;
+    [solid, all].forEach((bb, n) => { if (n) return; for (let i = 0; i < 8; i++) pts.push(V(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z)); });
+    g.traverse(o => { if (o.isMesh && o.userData.wide) { const bb = new THREE.Box3().setFromObject(o); for (let i = 0; i < 8; i++) pts.push(V(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z)); } });
+    const wall = WALLS.includes(id);
+    const eigen = spec.cam && spec.cam !== WALL_CAM ? spec.cam : null;
+    const az = eigen ? eigen.az : wall ? -.62 : AZ, pol = eigen ? eigen.pol : wall ? 1.02 : (spec.cam ? spec.cam.pol : POL - .04);
+    const pcam = new THREE.PerspectiveCamera(16, 1, .1, 400);
+    let size = '';
+    // Eckpunkte jedes Teils, einmal gesammelt, für den Umriss
+    const teile = [];
+    g.traverse(o => {
+      const p = o.isMesh && o.geometry.attributes.position;
+      if (!p) return;
+      const n = Math.max(1, Math.floor(p.count / 160)), list = [];
+      for (let i = 0; i < p.count; i += n) list.push(new THREE.Vector3().fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld));
+      teile.push(list);
+    });
+    // Kleinster und größter Bildpunkt x aller Teile im Streifen ya…yb (je Teil die konvexe Hülle), null = dort ist nichts
+    function rand(c, w, h, ya, yb) {
+      let lo = 1e9, hi = -1e9;
+      const nimm = x => { lo = Math.min(lo, x); hi = Math.max(hi, x); };
+      const kreuz = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+      teile.forEach(list => {
+        const P = list.map(v => { const q = v.clone().project(c); return [(q.x + 1) / 2 * w, (1 - q.y) / 2 * h]; }).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+        const halb = pts => pts.reduce((s, p) => { while (s.length > 1 && kreuz(s[s.length - 2], s[s.length - 1], p) <= 0) s.pop(); s.push(p); return s; }, []);
+        const huelle = [...halb(P).slice(0, -1), ...halb(P.slice().reverse()).slice(0, -1)];
+        huelle.forEach((a, i) => {
+          const b = huelle[(i + 1) % huelle.length];
+          if (a[1] >= ya && a[1] <= yb) nimm(a[0]);
+          [ya, yb].forEach(y => { if ((a[1] - y) * (b[1] - y) < 0) nimm(a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1])); });
+        });
+      });
+      return lo > hi ? null : [lo, hi];
+    }
+    function draw(w, h, area, k = 1) {
+      const dpr = Math.min(2.5, Math.max(1.5, window.devicePixelRatio || 1));
+      const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+      if (size !== `${pw}x${ph}`) { size = `${pw}x${ph}`; R.setSize(pw, ph, false); }
+      const e = 1 - Math.pow(1 - Math.max(0, Math.min(1, k)), 3);
+      const a = az - (1 - e) * .35, dir = V(Math.sin(a) * Math.sin(pol), Math.cos(pol), Math.cos(a) * Math.sin(pol));
+      const right = new THREE.Vector3().crossVectors(V(0, 1, 0), dir).normalize(), up = new THREE.Vector3().crossVectors(dir, right);
+      let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9, d0 = 1e9, d1 = -1e9;
+      pts.forEach(p => { const u = p.dot(right), v = p.dot(up), d = p.dot(dir); u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); d0 = Math.min(d0, d); d1 = Math.max(d1, d); });
+      const center = right.clone().multiplyScalar((u0 + u1) / 2).add(up.clone().multiplyScalar((v0 + v1) / 2)).add(dir.clone().multiplyScalar((d0 + d1) / 2));
+      // halbe Höhe des ganzen Bildes in Metern, damit das Stück gerade in die Fläche passt
+      const half = Math.max((v1 - v0) / 2 * h / area.h, (u1 - u0) / 2 * h / area.w) * 1.05 * (1 + (1 - e) * .9);
+      const dist = half / Math.tan(pcam.fov * Math.PI / 360) + (d1 - d0) / 2;
+      pcam.aspect = w / h; pcam.near = Math.max(.1, dist - 30); pcam.far = dist + 60;
+      pcam.position.copy(center).addScaledVector(dir, dist); pcam.lookAt(center);
+      pcam.zoom = 1; pcam.clearViewOffset(); pcam.updateProjectionMatrix(); pcam.updateMatrixWorld();      // immer vom selben Stand aus messen
+      // So verschieben und vergrößern, dass der sichtbare Umriss genau mittig in der Fläche sitzt (perspektivisch gemessen)
+      let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9;
+      pts.forEach(p => { const q = p.clone().project(pcam), sx = (q.x + 1) / 2 * w, sy = (1 - q.y) / 2 * h; a0 = Math.min(a0, sx); a1 = Math.max(a1, sx); b0 = Math.min(b0, sy); b1 = Math.max(b1, sy); });
+      const f = Math.min(area.w / (a1 - a0), area.h / (b1 - b0)) / (1 + (1 - e) * .9);
+      pcam.zoom = f; pcam.updateProjectionMatrix();
+      const ox = (a0 + a1) / 2 - w / 2, oy = (b0 + b1) / 2 - h / 2;
+      pcam.setViewOffset(w, h, w / 2 + ox * f - (area.x + area.w / 2), h / 2 + oy * f - (area.y + area.h / 2), w, h);
+      pcam.updateProjectionMatrix(); pcam.updateMatrixWorld();
+      // das Licht kommt immer schräg von der Seite des Betrachters
+      sun.position.copy(center).add(V(-5, 8, 7).applyAxisAngle(V(0, 1, 0), Math.abs(az) > 1.6 ? az + .4 : 0)); sun.target.position.copy(center);
+      const sc = sun.shadow.camera, r = Math.max(u1 - u0, v1 - v0) * .8; Object.assign(sc, { left: -r, right: r, top: r, bottom: -r, near: .5, far: 40 }); sc.updateProjectionMatrix();
+      sun.target.updateMatrixWorld();
+      R.toneMappingExposure = 1.12; R.shadowMap.needsUpdate = true;
+      R.render(scene, pcam);
+      const punkte = (spec.marks || []).map(m => { const p = V(...m).project(pcam); return [(p.x + 1) / 2 * w, (1 - p.y) / 2 * h]; });
+      punkte.rand = (ya, yb) => rand(pcam, w, h, ya, yb);   // wie weit das Stück auf dieser Höhe nach links und rechts reicht
+      return punkte;
+    }
+    function dispose() {
+      scene.remove(g); g.traverse(o => o.geometry && o.geometry.dispose());
+      R.domElement.remove(); R.toneMappingExposure = 1; R.setSize(IMG.w * PX, IMG.h * PX, false);
+    }
+    return { canvas: R.domElement, draw, dispose };
+  }
+
+  return { get, studio, has: id => !!SCENES[id] };
 })();
