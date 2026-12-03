@@ -16,8 +16,9 @@ html[data-vorlage="v4"] {
   --v4-hell: linear-gradient(125deg, rgba(255, 255, 255, .34), rgba(255, 255, 255, 0) 42%), linear-gradient(165deg, rgba(255, 255, 255, .52), rgba(244, 247, 250, .34));
   --v4-hell-kante: rgba(255, 255, 255, .65);
   /* kräftigeres, leicht graues Glas: Bedienung */
-  --v4-knopfglas: linear-gradient(125deg, rgba(255, 255, 255, .45), rgba(255, 255, 255, 0) 45%), linear-gradient(180deg, rgba(246, 247, 249, .84), rgba(222, 226, 230, .76));
-  --v4-knopfkante: rgba(255, 255, 255, .9);
+  --v4-knopfglas: linear-gradient(125deg, rgba(255, 255, 255, .3), rgba(255, 255, 255, 0) 45%), linear-gradient(180deg, rgba(246, 247, 249, .46), rgba(226, 230, 234, .34));
+  --v4-knopfblur: blur(1.7rem) saturate(1.6) brightness(1.04);
+  --v4-knopfkante: rgba(255, 255, 255, .7);
   --v4-glas: blur(.95rem) saturate(1.7) brightness(1.06);
   --v4-schatten: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -1px 0 rgba(255, 255, 255, .14), 0 .7rem 2rem rgba(8, 16, 28, .26);
 }
@@ -32,10 +33,10 @@ html[data-vorlage="v4"] .progress { display: none; }
 .v4-leiste { position: absolute; left: 50%; translate: -50% 0; bottom: var(--v4-rand); width: min(var(--v4-breite), 100% - 2 * var(--v4-rand)); height: var(--v4-leiste); display: grid; grid-template-columns: var(--v4-nav) minmax(0, 1fr) var(--v4-nav); gap: var(--v4-luft); }
 .v4-mitte { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--v4-luft); }
 
-.v4-feld, .v4-nav { overflow: hidden; pointer-events: auto; color: #2c333b; background: var(--v4-knopfglas); border: 1px solid var(--v4-knopfkante); border-radius: var(--v4-ecke); box-shadow: var(--v4-schatten); backdrop-filter: var(--v4-glas); -webkit-backdrop-filter: var(--v4-glas); }
+.v4-feld, .v4-nav { overflow: hidden; pointer-events: auto; color: #1f262d; background: var(--v4-knopfglas); border: 1px solid var(--v4-knopfkante); border-radius: var(--v4-ecke); box-shadow: var(--v4-schatten); backdrop-filter: var(--v4-knopfblur); -webkit-backdrop-filter: var(--v4-knopfblur); text-shadow: 0 0 .5rem rgba(255, 255, 255, .55); }
 .v4-feld { position: relative; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; padding: .5rem; text-align: center; transition: background .2s, color .2s, border-color .2s, scale .12s ease; }
 .v4-feld::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: .32rem; background: var(--accent); transform: scaleX(0); transition: transform .3s cubic-bezier(.2, .7, .2, 1); }
-.v4-feld.is-on { color: var(--ink); background: #fff; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--v4-schatten); }
+.v4-feld.is-on { color: var(--ink); background: rgba(255, 255, 255, .72); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--v4-schatten); }
 .v4-feld.is-on::before { transform: scaleX(1); }
 .v4-feld:focus { outline: none; }
 .v4-icon { display: grid; place-items: center; width: var(--v4-symbol); height: var(--v4-symbol); flex: none; transition: color .2s, transform .3s cubic-bezier(.2, .7, .2, 1); }
@@ -50,7 +51,7 @@ html[data-vorlage="v4"] .progress { display: none; }
 .v4-pfeil { display: grid; place-items: center; width: var(--v4-kreis); height: var(--v4-kreis); border-radius: 50%; border: 1.5px solid currentColor; transition: transform .2s cubic-bezier(.2, .7, .2, 1); }
 .v4-pfeil svg { width: 45%; height: 45%; }
 .v4-zurueck .v4-pfeil { color: #2c333b; background: #c3c8ce; border-color: #c3c8ce; }
-.v4-weiter { color: #fff; background: linear-gradient(180deg, rgba(93, 100, 109, .94), rgba(58, 64, 71, .96)); border-color: rgba(255, 255, 255, .45); }
+.v4-weiter { color: #fff; background: linear-gradient(180deg, rgba(93, 100, 109, .66), rgba(58, 64, 71, .72)); border-color: rgba(255, 255, 255, .45); text-shadow: none; }
 .v4-weiter .v4-pfeil { color: #2b3038; background: #fff; border-color: #fff; }
 .v4-weiter:disabled { color: rgba(17, 26, 36, .38); background: var(--v4-knopfglas); border-color: var(--v4-knopfkante); cursor: default; }
 .v4-weiter:disabled .v4-pfeil { color: inherit; background: transparent; border-color: currentColor; }

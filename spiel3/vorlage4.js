@@ -74,7 +74,7 @@
   // Inhalt der beiden Fenster, in der Reihenfolge, in der er erscheint
   function textInhalt(option, mehrInfos) {
     const text = V4Bilder.info(option.id);
-    const was = el('section', 'v4-teil'); was.append(dann(el('h3', null, text.frage), .75), dann(el('p', null, option.info), .95));
+    const was = el('section', 'v4-teil'); was.append(dann(el('h3', null, text.frage), .75), dann(el('p', null, text.kurz || option.info), .95));
     const mehr = el('button', 'v4-mehr'); mehr.type = 'button'; mehr.append(el('span', null, 'Mehr Infos'), icon('plus')); mehr.onclick = mehrInfos;
     const fuss = el('footer', 'v4-fuss'); fuss.append(dann(hinweis(option), 1.4), dann(mehr, 1.25));
     return [dann(ueberschrift(option.text), .35), dann(el('div', 'v4-strich'), .55), was, fuss];
