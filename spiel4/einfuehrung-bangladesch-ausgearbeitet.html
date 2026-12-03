@@ -335,7 +335,7 @@ function proj(s, wx, wy) {
 function P(lon, lat) { return [(lon - 90) * 0.9135 * 100, (24 - lat) * 100]; }
 var LABELPOS = {
   europa: [P(15, 50), -.5, -.5], afrika: [P(20, 4), -.5, -.5], asien: [P(88, 52), -.5, -.5], australien: [P(134, -26), -.5, -.5], ozean: [P(78, -12), -.5, -.5], bd1: [GEO.pts.bd_center, .3, -3.2],
-  indien: [GEO.labels.indien, -.5, -.5], bangladesch: [P(90.15, 23.95), -.5, -.5], mianmar: [P(93.4, 21.4), 0, -.5], jamuna: [P(89.87, 24.62), 0, -.5], golf: [GEO.labels.golf, -.5, -.5],
+  indien: [GEO.labels.indien, -.5, -.5], bangladesch: [P(90.15, 23.95), -.5, -.5], mianmar: [P(93.1, 21.4), 0, -.5], jamuna: [P(89.87, 24.62), 0, -.5], golf: [GEO.labels.golf, -.5, -.5],
   dhaka: [GEO.labels.dhaka, .5, -1.3], dhakadot: [GEO.labels.dhaka, 0, 0],
   brahmaputra: [P(91.2, 25.75), 0, -.5], ganges: [GEO.labels.ganges, -1.05, -.5], meghna: [GEO.labels.meghna, .15, -.5]
 };
@@ -490,6 +490,7 @@ function buildPie() {
 }
 
 /* ===================== Tipp-Text ===================== */
+var SHOT = Number((location.search.match(/shot=(\d)/) || [0, 0])[1]) || 0;   // nur für die Übersichtsbilder: ?shot=3 zeigt Folie 3 fertig
 var SPEED = Number((location.search.match(/speed=(\d+)/) || [0, 1])[1]) || 1;   // nur zum Testen: ?speed=10
 var typing = null;
 var screens = {};
@@ -549,7 +550,7 @@ function startTyping(i) {
     // Der Weiter-Knopf erscheint erst, wenn der Text vollständig geschrieben ist
     setTimeout(function () { if (cur === i && btn) btn.classList.add('on'); }, 450);
     // Screen 3 geht nach kurzer Pause von selbst weiter
-    if (screens[i].querySelector('.col[data-auto]')) setTimeout(function () { if (cur === i) go(i + 1); }, 2300);
+    if (!SHOT && screens[i].querySelector('.col[data-auto]')) setTimeout(function () { if (cur === i) go(i + 1); }, 2300);
   }
   typing = ctl; timer = setTimeout(tick, 400 / SPEED);
 }
@@ -647,6 +648,8 @@ addEventListener('keydown', function (e) {
 
 curState = ST[1]; applyState(ST[1]); markStep(1);
 go(1);
+if (SHOT) clearTimeout(autoTimer);
+if (SHOT > 1) { go(SHOT); setTimeout(skipAll, 60); }
 </script>
 </body>
 </html>
