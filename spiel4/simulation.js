@@ -1,5 +1,5 @@
 // Version 4, Simulation: nur der hintere Teil aus Version 3 „Philipp“ (Kopie von philipp.js).
-// Ablauf: Simulation mit Stopps → Punkte aufdecken → Rundgang je Bauteil mit Quiz (beides ergebnis.js) → Übersicht (Explosionsansicht).
+// Ablauf: Simulation mit Stopps → Punkte aufdecken → Rundgang je Bauteil (beides ergebnis.js) → Endfolie „Danke fürs Spielen“.
 // Szenario ist fest Bangladesch (Festland), das Haus wird bei jedem Durchlauf zufällig zusammengestellt.
 // 3D, Inhalte und Daten kommen unverändert aus ../spiel3/ und ../spiel2/.
 'use strict';
@@ -9,12 +9,12 @@ const SCEN = SCENARIOS.find(s => s.id === 'flood');
 const STEPS = SCEN.steps;
 const KINDS = STEPS.map(s => s.kind);           // foundation, wall, roof, extra
 const SCORE_KEYS = ['stability', 'flood'];
-const STOP_SECONDS = 9;                          // so lange steht ein Stopp in der Simulation
-const ANNOUNCE_S = 6;                            // Ankündigung (Monat, Flutwarnung), bevor die Kamera losfliegt
-const INTRO_S = 4.5;                             // Kameraflug zum Haus, bevor die Flut beginnt
-const GAP_S = 6;                                 // Ruhe zwischen zwei Stopps: so lange entsteht auch kein neuer Schaden
-const TEASE_S = 2.6;                             // Vorboten in der Übersicht, bevor die Kamera heranfährt
-const LEAD_S = 1.4;                              // erst heranfahren, dann erscheint die Karte und der Schaden läuft ab
+const STOP_SECONDS = 5.5;                        // so lange steht ein Stopp in der Simulation
+const ANNOUNCE_S = 3.5;                          // Ankündigung (Monat, Flutwarnung), bevor die Kamera losfliegt
+const INTRO_S = 3;                               // Kameraflug zum Haus, bevor die Flut beginnt
+const GAP_S = 2.5;                               // Ruhe zwischen zwei Stopps: so lange entsteht auch kein neuer Schaden
+const TEASE_S = 1.4;                             // Vorboten in der Übersicht, bevor die Kamera heranfährt
+const LEAD_S = 1;                                // erst heranfahren, dann erscheint die Karte und der Schaden läuft ab
 
 /* ---------- Helfer ---------- */
 
@@ -82,10 +82,10 @@ function iconButton(name, title, onTap, cls = 'ghost') {
 
 /* ---------- Spielstand ---------- */
 
-// page: sim | score | intro | t0..t3 (mit sub 0..2) | ergebnis. quiz: je Bauteil { pick, right }
+// page: sim | score | intro | t0..t3 (mit sub 0..1) | u1..u4 | ergebnis
 // Zufälliges Haus: je Bauschritt eine beliebige Auswahl
 const randomHouse = () => STEPS.map(st => Math.floor(Math.random() * st.options.length));
-let state = { page: 'sim', ground: 'ufer', answers: randomHouse(), run: 1, sub: 0, quiz: {} };
+let state = { page: 'sim', ground: 'ufer', answers: randomHouse(), run: 1, sub: 0 };
 const chosenOption = i => (state.answers[i] == null ? null : STEPS[i].options[state.answers[i]]);
 const optionOfKind = kind => { const i = KINDS.indexOf(kind); return i < 0 ? null : chosenOption(i); };
 const houseConfig = () => { const cfg = {}; STEPS.forEach((st, i) => { const o = chosenOption(i); cfg[st.kind] = o ? o.id : null; }); return cfg; };
@@ -133,33 +133,22 @@ async function createStage() {
   veil(false);
 }
 
-// Antippen im Bild: Ergebnis und Rundgang. Beim Drücken glänzt das Bauteil kräftig, Zwei-Finger-Zusammenziehen zoomt im Rundgang heraus.
-const pickPages = /^(ergebnis|t\d)$/;
+// Antippen im Bild: im Rundgang direkt zum Bauteil. Beim Drücken glänzt es kräftig.
+const pickPages = /^t\d$/;
 function attachPick(c) {
-  let down = null; const fingers = new Map(); let pinch0 = 0;
+  let down = null;
   const kindAt = (x, y) => (pickPages.test(state.page) && whiteNow ? stage.pick(x, y) : null);
   c.addEventListener('pointerdown', e => {
-    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (fingers.size === 2) { const [a, b] = [...fingers.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); down = null; return; }
     down = { x: e.clientX, y: e.clientY, t: performance.now(), kind: kindAt(e.clientX, e.clientY) };
     if (down.kind) stage.setPartFx({ hover: down.kind });
   });
-  c.addEventListener('pointermove', e => {
-    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (fingers.size === 2 && pinch0 && /^t\d$/.test(state.page)) {
-      const [a, b] = [...fingers.values()];
-      if (Math.hypot(a.x - b.x, a.y - b.y) < pinch0 * .65) { pinch0 = 0; stage.setPartFx({ hover: null }); go('ergebnis'); }
-    }
-  });
   const end = e => {
-    fingers.delete(e.pointerId); if (fingers.size < 2) pinch0 = 0;
     if (stage) stage.setPartFx({ hover: null });
     if (!down || e.type === 'pointercancel') { down = null; return; }
     const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = performance.now() - down.t, kind = down.kind;
     down = null;
     if (moved > 10 || dt > 800 || !kind) return;
-    const i = KINDS.indexOf(kind);
-    go(`t${i}`, { sub: 0 });
+    go(`t${KINDS.indexOf(kind)}`, { sub: 0 });
   };
   c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
 }
@@ -227,7 +216,7 @@ async function showDamage(on) {
 
 async function enterResult(token) {
   const s = stage, page = state.page, stale = () => token !== pageToken;
-  const tour = /^t\d$/.test(page);
+  if (page === 'ergebnis') return;           // Endfolie deckt das Bild ab
   if (!whiteNow) {
     veilEl.classList.add('is-white'); veil(true, ''); await sleep(380);
     if (stale()) return;
@@ -250,18 +239,14 @@ async function enterResult(token) {
     return;
   }
   if (/^u\d$/.test(page)) {
-    // Zwischenschritt: Kamera zurück aufs ganze Haus, nur das nächste Bauteil bleibt deutlich (Schäden bleiben, wie sie sind)
+    // Häkchen-Seite (deckt das Bild ab): Kamera schon zurück aufs ganze Haus, nur das nächste Bauteil bleibt deutlich (Schäden bleiben, wie sie sind)
+    const next = KINDS[Number(page[1])];
+    if (!next) return;                       // nach dem letzten Teil folgt das Gesamtergebnis
     exploded = true; s.setExplode(true); s.setShift(.17, 0, true);
-    s.setPartFx({ focus: KINDS[Number(page[1])], hint: false }); s.focus('xo');
+    s.setPartFx({ focus: next, hint: false }); s.focus('xo');
     return;
   }
-  s.setShift(tour ? .22 : .13, 0, true);
-  if (!tour) {
-    // Übersicht: das Haus wieder heil, zum Antippen
-    if (broken) { await showDamage(false); if (stale()) return; }
-    exploded = true; s.setExplode(true); s.setPartFx({ focus: null, hint: true }); s.focus('xo');
-    return;
-  }
+  s.setShift(.22, 0, true);
   const kind = KINDS[Number(page[1])];
   if (!exploded) {
     // Erst nah an das ganze Haus heran, dann auseinanderziehen
@@ -325,7 +310,25 @@ const PAGE = {};
 // Zeitmaßstab der Anzeige. Der Jamuna steigt laut Meldungen aus Sirajganj etwa 9 bis 35 cm pro Tag (Wasserbehörde, UNB / Daily Star).
 const RISE_CM_PER_DAY = 25;                      // daraus: Uhrzeit je cm Wasserstand am Haus
 const HOURS_BEFORE_PER_S = 4;                    // Fluss steigt, bevor das Wasser am Haus ist: Stunden je Sekunde Simulation
-const STAND_S = 14, STAND_HOURS = 120;           // danach steht das Wasser: 14 s Simulation = 5 Tage
+const STAND_S = 4, STAND_HOURS = 120;            // danach steht das Wasser: 4 s ohne neues Ereignis = 5 Tage, dann Ergebnis
+// Tempo der Flut: Anfahrt vom Fluss gerafft, der Anstieg am Haus ruhiger, damit er nicht plötzlich wirkt
+const paceFor = (level, done) => done ? 1.4 : level < .03 ? 2 : level < .55 ? .7 : 1.1;
+// Messpunkte rund ums Haus (x, z in m). Ihr Mittel ist der angezeigte Pegel: So steigt er mit dem Wasser, das man im Bild sieht.
+const GAUGE_POINTS = [[0, 3.4], [0, 8], [8, 0], [-8, 0], [0, -8]];
+function waterAround() {
+  if (!stage.flut) return stage.floodInfo().level;
+  return GAUGE_POINTS.reduce((t, [x, z]) => t + Math.min(1, Math.max(0, stage.flut.levelAt(x, z))), 0) / GAUGE_POINTS.length;
+}
+// Ungefähre Zahl der Karten je Haus, für den Zeitbalken oben
+function expectedStops(c) {
+  const up = c.extra === 'platform';
+  let n = 1;                                                          // Höchststand
+  if (up) n += 1; else n += (c.foundation !== 'brick') + (c.wall !== 'ferro') + 1;
+  if (c.foundation === 'earth' && !up) n += c.extra === 'vetiver' ? 0 : 2;
+  if (c.roof === 'thatch' || c.roof === 'tilegable') n += 1;
+  if (c.wall === 'mud' && !up) n += 2;
+  return n;
+}
 const START_HOUR = 6;                            // Tag 1, 06:00 Uhr
 const SLOWMO = .3;                               // Tempo, während ein Schaden gezeigt wird
 const SLOWMO_ROOF = .3;                          // Zeitlupe beim Abriss: man sieht die Teile starten, dann sind sie weg
@@ -497,7 +500,9 @@ PAGE.sim = {
     const news = el('div', 'glass announce'), newsIc = el('span', 'ic'), newsBar = el('div', 'tbar'), newsFill = el('i');
     newsIc.append(icon('warn')); newsBar.append(newsFill);
     news.append(newsIc, el('p', 'eyebrow', 'Juli · Monsunzeit'), el('h2', null, 'Eine Flut ist angekündigt'), el('p', 'stoptext', 'Der Jamuna steigt. Hält dein Haus?'), newsBar);
-    wrap.append(left, pegel.box, pointer, card, news);
+    const runbar = el('div', 'runbar'), runfill = el('i');
+    runbar.append(runfill);                   // ganz oben: wie weit die Simulation ist
+    wrap.append(runbar, left, pegel.box, pointer, card, news);
     requestAnimationFrame(() => requestAnimationFrame(() => {
       news.classList.add('is-on');
       newsFill.style.transition = `transform ${ANNOUNCE_S}s linear`; newsFill.style.transform = 'scaleX(0)';
@@ -525,6 +530,18 @@ PAGE.sim = {
     let raf = 0, stop = null, stopTimer = 0, leadTimer = 0, finished = false, collapsed = false, stopId = 0;
     let last = performance.now(), announce = 0, intro = 0, gap = GAP_S, arrived = null, stand = 0, hours = 0, windT = 1;
     const depthCm = () => Math.max(0, Math.round((1 - (stage.state.floorY || 0)) * 100));
+    let shown = 0, pace = 1, done = 0, expected = null;
+
+    // Zeitbalken: Die Restzeit wird laufend geschätzt, der Balken läuft nur vorwärts und ist am Ende voll
+    function progress(dt) {
+      if (expected == null) expected = expectedStops(cfg);
+      const f = stage.floodInfo(), perStop = TEASE_S + LEAD_S + STOP_SECONDS + GAP_S;
+      const flood = f.done ? 0 : Math.max(2, (33.5 - (floodOn ? f.time : 0)) * .92);
+      const open = f.done ? queue.length : Math.max(queue.length, expected - fired.size + queue.length);
+      const rest = (ANNOUNCE_S - Math.min(ANNOUNCE_S, announce)) + (INTRO_S - intro) + flood + open * perStop + (stop ? STOP_SECONDS / 2 : 0) + Math.max(0, STAND_S - stand);
+      done += (1 - done) * Math.min(1, dt / Math.max(dt, rest));
+      runfill.style.transform = `scaleX(${done.toFixed(4)})`;
+    }
     let hole = null;                          // Dachstück, das gleich wegfliegt
     const move = (spot, at) => {
       const pose = hole ? { az: .2, pol: .88, dist: 11, tx: hole.x, ty: hole.y + .2, tz: hole.z, fov: 22 } : closeUp(spot);
@@ -536,7 +553,8 @@ PAGE.sim = {
 
     // Erst zeigen sich in der Übersicht Vorboten, dann Halt und Heranfahren; bei Schäden läuft es danach in Zeitlupe weiter
     function startStop({ st, spot, at, id }) {
-      stop = st; stopId = id;
+      stop = st; stopId = id; stand = 0;
+      stage.setSpeed(1);
       hole = spot === 'roof' ? stage.roofTearSpot() : null;
       stage.setDamageHold(false);
       stage.setPaused(false);
@@ -567,16 +585,19 @@ PAGE.sim = {
     function endStop() {
       if (!stop) return;
       if (stop.last) { clearTimeout(stopTimer); finish(); return; }     // eingestürzt: Simulation ist zu Ende
-      stop = null; gap = GAP_S; anchor = null; hole = null;
+      stop = null; gap = stage.floodInfo().done ? 1 : GAP_S; anchor = null; hole = null;
       clearTimeout(stopTimer); clearTimeout(leadTimer);
       card.classList.remove('is-on'); wrap.classList.remove('is-stop');
-      stage.setPaused(false); stage.setSpeed(1);
+      stage.setPaused(false); stage.setSpeed(pace);
       overview();
     }
-    function finish() { if (finished) return; finished = true; go('score'); }
+    function finish() { if (finished) return; finished = true; runfill.style.transform = 'scaleX(1)'; go('score'); }
 
     function readouts(f, dt) {
-      const level = floodOn ? Math.min(1, Math.max(0, f.level)) : 0;
+      // Angezeigter Pegel: Wasser rund ums Haus, geglättet; während der Flut sinkt er nicht
+      const raw = floodOn ? (f.done ? 1 : waterAround()) : 0;
+      shown = floodOn ? shown + Math.max(0, raw - shown) * Math.min(1, dt * pace * 1.2) : 0;
+      const level = shown > .995 ? 1 : shown;
       if (level > .005 && arrived == null) arrived = f.time;
       const target = floodOn ? (arrived == null ? f.time : arrived) * HOURS_BEFORE_PER_S + level * 100 / RISE_CM_PER_DAY * 24 + stand / STAND_S * STAND_HOURS : 0;
       hours += (Math.max(hours, target) - hours) * Math.min(1, dt * 3);     // Uhr läuft weich und nie rückwärts
@@ -587,7 +608,7 @@ PAGE.sim = {
       $('.h', face).setAttribute('transform', `rotate(${(h % 12) * 30} 24 24)`);
       $('.m', face).setAttribute('transform', `rotate(${(h % 1) * 360} 24 24)`);
       // Flussbett: füllt sich in den ersten 6 s der Flut, dann tritt der Fluss über das Ufer (flut.js, Phase 2)
-      const bed = !floodOn ? 0 : f.phase >= 2 ? 1 : Math.min(1, f.time / 6);
+      const bed = !floodOn ? 0 : Math.min(1, f.time / 7);
       pegel.set(level, RIVER_NORMAL + (1 - RIVER_NORMAL) * bed);
       windT += dt;
       if (windT > .6 && !(stop && !stop.slow)) {
@@ -607,6 +628,7 @@ PAGE.sim = {
       raf = requestAnimationFrame(loop);
       const real = Math.max(0, (now - last) / 1000), dt = Math.min(.05, real); last = now;
       if (!stage) return;
+      progress(Math.min(.25, real));
       drawPointer();
       if (announce < ANNOUNCE_S) {
         announce += Math.min(.25, real);
@@ -630,6 +652,7 @@ PAGE.sim = {
       if (f.done && !stop && !gap && !queue.length) stand = Math.min(STAND_S, stand + dt);
       readouts(f, dt);
       if (!floodOn || finished) return;
+      if (!stop) { pace += (paceFor(shown, f.done) - pace) * Math.min(1, dt * 1.5); stage.setSpeed(pace); }
       // Auslöser laufend prüfen (auch während eines Stopps) und der Reihe nach zeigen
       const c = { f, d: stage.damageState() || {}, cfg, floor: stage.state.floorY || 0 };
       SIM_STOPS.forEach(st => {
@@ -661,7 +684,7 @@ PAGE.sim = {
   },
 };
 
-// Ergebnis: Gesamtwertung, dazu das auseinandergezogene Haus im weißen Raum. Die Bauteile sind direkt im Bild antippbar.
+// Ring mit der Gesamtpunktzahl (Seite „Punkte aufdecken“)
 function scoreRing(points) {
   const r = 52, len = 2 * Math.PI * r, k = Math.max(0, Math.min(1, points / 10));
   const cls = points >= 7 ? 'good' : points >= 5 ? 'mid' : 'bad';
@@ -672,41 +695,20 @@ function scoreRing(points) {
   requestAnimationFrame(() => requestAnimationFrame(() => { $('.arc', box).style.strokeDashoffset = String(len * (1 - k)); }));
   return box;
 }
-function endActions() {
-  const row = el('div', 'endrow');
-  row.append(button('Neue Simulation', () => go('sim', { answers: randomHouse(), run: state.run + 1, sub: 0, quiz: {} }), 'ghost', 'restart'));
-  return row;
-}
+// Endfolie: Dank in der Mitte, darunter zurück zur Startseite. Ohne Eingabe beginnt nach RESTART_S alles von vorn.
+const RESTART_S = 10;                             // so lange läuft der Zeitbalken oben
 PAGE.ergebnis = {
   key: () => 'ergebnis',
   build() {
-    const wrap = el('div', 'view result');
-    const ratings = houseRatings(), points = scoreOf(ratings), verdict = V3.VERDICT(points);
-    const score = el('div', 'scorebox'), txt = el('div', 'scoretxt');
-    txt.append(el('h1', null, verdict.word), el('p', 'lead', verdict.lead));
-    score.append(scoreRing(points), txt);
-    const bars = el('div', 'ratings');
-    SCORE_KEYS.forEach(key => {
-      const row = el('div', 'rate'), line = el('div', 'rate-row');
-      line.append(el('span', null, scaleName(key)), el('span', null, `${ratings[key]} / 5`));
-      const b = el('div', 'rbar'); for (let n = 0; n < 5; n++) b.append(el('i', n < ratings[key] ? `on is-${ratings[key]}` : ''));
-      row.title = scaleHelp(key); row.append(line, b); bars.append(row);
-    });
-    const left = pane(el('p', 'eyebrow', 'Dein Ergebnis · Festland'), score, bars);
-    left.classList.add('result-pane');
-    const side = el('div', 'side-info');
-    side.append(el('span', 'tag', 'Zusatzinfo · zählt nicht zur Punktzahl'), el('b', null, `${scaleName('availability')}: ${ratings.availability || 0} von 5`));
-    left.append(side);
-    const asked = KINDS.filter(k => state.quiz[k]);
-    if (asked.length) {
-      const sum = el('div', 'quizsum'), dots = el('span');
-      KINDS.forEach(k => dots.append(el('i', state.quiz[k] ? (state.quiz[k].right ? 'on' : 'off') : '')));
-      sum.append(document.createTextNode(`Quiz: ${asked.filter(k => state.quiz[k].right).length} von ${KINDS.length} richtig`), dots);
-      left.append(sum);
-    }
-    const hint = el('p', 'taphint', 'Tippe ein Bauteil im Bild an'); hint.prepend(icon('tap'));
-    wrap.append(left, hint, bar(el('span', 'grow'), button(asked.length ? 'Nochmal durchgehen' : 'Rundgang starten', () => go('t0', { sub: 0 }), 'primary', 'play')), endActions());
-    return { nodes: [wrap] };
+    const wrap = el('div', 'view between thanks'), runbar = el('div', 'runbar'), runfill = el('i');
+    runbar.append(runfill);
+    wrap.append(runbar, el('h1', null, 'Danke fürs Spielen'),
+      button('Zurück zum Hauptmenü', () => { location.href = '../index.html'; }, 'primary big', 'house'));
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      runfill.style.transition = `transform ${RESTART_S}s linear`; runfill.style.transform = 'scaleX(1)';
+    }));
+    const timer = setTimeout(() => go('sim', { answers: randomHouse(), run: state.run + 1, sub: 0 }), RESTART_S * 1000);
+    return { nodes: [wrap], dispose: () => clearTimeout(timer) };
   },
 };
 
