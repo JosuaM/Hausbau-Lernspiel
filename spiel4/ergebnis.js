@@ -142,22 +142,6 @@ PAGE.intro = {
   },
 };
 
-/* ---------- Zwischenschritt: ein Teil ist fertig, jetzt kommt das nächste ---------- */
-
-const DONE_MS = 1600;                             // so lange steht der Satz, dann geht es von selbst weiter
-const NEXT_UP = { wall: 'der Wand', roof: 'dem Dach', extra: 'der Besonderheit' };
-
-// Seite u1..u3: die Nummer zählt das Bauteil, das gerade fertig ist. Nur ein Satz zum nächsten Teil, keine Knöpfe.
-PAGE.between = {
-  key: s => s.page,
-  build(s) {
-    const n = Number(s.page[1]), wrap = el('div', 'view between');
-    wrap.append(el('h1', null, `Weiter geht’s mit ${NEXT_UP[STEPS[n].kind]}`));
-    const timer = setTimeout(() => go(`t${n}`, { sub: 0 }), DONE_MS);
-    return { nodes: [wrap], dispose: () => clearTimeout(timer) };
-  },
-};
-
 /* ---------- Rundgang je Bauteil ---------- */
 
 const figure = (html, cls = '') => { const f = el('div', `scene ${cls}`); f.innerHTML = html; return f; };
@@ -171,8 +155,8 @@ PAGE.tour = {
     const out = outcome(kind, dmg), W = o && V3.WARUM[o.id];
     const eyebrow = el('p', 'eyebrow', `${step.name} · ${SUBS[sub]}`);
 
-    // Nach „Gut zu wissen“ kommt kurz der Zwischensatz (u-Seite); nach dem letzten Teil geht es direkt zur Endfolie
-    const nextPage = () => go(i + 1 < STEPS.length ? `u${i + 1}` : 'ergebnis');
+    // Nach „Gut zu wissen“ geht es direkt zum nächsten Teil (die Kamera fährt hinüber), nach dem letzten zur Endfolie
+    const nextPage = () => (i + 1 < STEPS.length ? go(`t${i + 1}`, { sub: 0 }) : go('ergebnis'));
     const forward = () => (sub < SUBS.length - 1 ? go(s.page, { sub: sub + 1 }) : nextPage());
     const backward = () => (sub > 0 ? go(s.page, { sub: sub - 1 }) : i > 0 ? go(`t${i - 1}`, { sub: SUBS.length - 1 }) : go('score'));
     const next = button('Weiter', forward, 'primary', 'next', true);

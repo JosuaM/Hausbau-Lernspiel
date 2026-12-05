@@ -18,7 +18,9 @@
   body { font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: #000; }
 
   #frame { position: absolute; left: 0; top: 0; width: 1440px; height: 1024px; transform-origin: 0 0; background: #fff; overflow: visible; }
-  #scene { position: absolute; left: 0; top: 0; width: 1440px; height: 1024px; overflow: visible; transform-origin: 50% 72%; }
+  /* Die Karte ist auf eine feste Fläche begrenzt (viewBox am #scene passt dazu, 1 Einheit = 1 px). Ohne Grenze reicht sie beim Kippen auf
+     Folie 4 hinter den Betrachter und zerreißt in Rechtecke. Kipp-Achse wie bisher bei (720, 737) im Rahmen. */
+  #scene { position: absolute; left: -1100px; top: -1400px; width: 3640px; height: 2900px; overflow: hidden; transform-origin: 1820px 2137.28px; }
   #cam { transform-origin: 0 0; }
   .lay { visibility: hidden; }
 
@@ -282,7 +284,7 @@
 </head>
 <body>
 <div id="frame">
-  <svg id="scene" viewBox="0 0 1440 1024" aria-hidden="true">
+  <svg id="scene" viewBox="-1100 -1400 3640 2900" aria-hidden="true">
     <defs>
       <symbol id="h-mine" overflow="visible"><path class="hl" d="M-20 0V-24L0 -42L20 -24V0Z"/><path class="hl nf" d="M-5 0V-12H5V0"/></symbol>
       <symbol id="h-brick" overflow="visible"><ellipse class="hs" cx="1" cy="1" rx="25" ry="4"/><path d="M-18 0V-25H18V0Z" fill="#e46a4f"/><path d="M7 0V-25H18V0Z" fill="#c9553d"/><path d="M-18 -18H7M-18 -11H7M7 -18H18M7 -11H18M-11 -25V-18M0 -18V-11M-11 -11V-4" stroke="#f29a83" stroke-width="1" fill="none"/><path d="M-24 -23L0 -45L24 -23Z" fill="#6b86a3"/><path d="M0 -45L24 -23H15L0 -37Z" fill="#56708c"/><path d="M-4 0V-12H4V0Z" fill="#6d3a28"/><rect x="-15" y="-21" width="7" height="6" fill="#bfeaff"/></symbol>

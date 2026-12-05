@@ -21,7 +21,7 @@
 .reveal-next { opacity: 0; transition: opacity .5s ease; pointer-events: none; }
 .reveal-next.is-on { opacity: 1; pointer-events: auto; }
 
-/* ---------- Übergänge (ein Satz): decken das ganze Bild ab ---------- */
+/* ---------- Übergang und Endfolie: decken das ganze Bild ab ---------- */
 .between { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.6rem; background: #f1efec; animation: done-in .2s ease backwards; }
 .between h1 { max-width: 20ch; padding: 0 1.5rem; font-size: 2.3rem; line-height: 1.25; text-align: center; animation: done-in .3s ease .2s backwards; }
 @keyframes done-in { from { opacity: 0; } }
@@ -32,6 +32,7 @@
 .tour-pane > * { flex: none; }
 .tour-pane .lead { font-size: .95rem; }
 .tour.is-arriving .tour-pane, .tour.is-arriving .bar { animation: arrive .6s cubic-bezier(.2, .7, .2, 1) 2.8s backwards; }
+.tour.is-switching .tour-pane, .tour.is-switching .bar { animation: arrive .6s cubic-bezier(.2, .7, .2, 1) 1.3s backwards; }
 .scene { border-radius: .8rem; background: #eef2f7; overflow: hidden; }
 .scene svg { display: block; width: 100%; height: auto; }
 .scene.framed svg { max-height: 17rem; }

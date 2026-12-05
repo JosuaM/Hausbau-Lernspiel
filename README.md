@@ -154,7 +154,7 @@ Flut-Simulation (Stopps), danach Ergebnis und Rundgang. Keine Szenariowahl, kein
 Das Haus wird zufällig zusammengestellt, „Neue Simulation“ im Ergebnis würfelt ein neues. Zum Testen ein festes Haus: `?antw=1,3,0,0`.
 Nach der Simulation (`spiel4/ergebnis.js`, `ergebnis.css`): Die Punkte werden nacheinander aufgedeckt (Stabilität, Flutschutz, Gesamtkreis, Zusatzinfo
 Materialverfügbarkeit), dann „Was ist passiert?“, dann je Bauteil drei Schritte: Schaden am 3D-Haus (Schalter „Vor/Nach der Flut“), zwei bewegte
-Grundregeln und ein Quiz. Zwischen zwei Bauteilen steht ein Zwischenschritt („Weiter geht’s mit …“, Seiten u1–u3). Die Querschnitt-Bilder stehen in `spiel4/szenen.js`; Rangfolge fürs Quiz in `rankOf`, Begründungen in `WHY_BEST`,
+Grundregeln und ein Quiz. Beim Wechsel zum nächsten Bauteil fährt die Kamera hinüber, die neue Tafel erscheint etwas verzögert. Die Querschnitt-Bilder stehen in `spiel4/szenen.js`; Rangfolge fürs Quiz in `rankOf`, Begründungen in `WHY_BEST`,
 Grundregeln in `LEARN`. Danach folgt die Übersicht mit antippbaren Bauteilen und Quiz-Stand.
 `simulation.js` und `simulation.css` sind Kopien aus `spiel3/` (Philipp); 3D, Flut, Stopp-Texte und Daten kommen aus `spiel3/` und `spiel2/`.
 

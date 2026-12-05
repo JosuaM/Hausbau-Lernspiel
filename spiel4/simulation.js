@@ -82,7 +82,7 @@ function iconButton(name, title, onTap, cls = 'ghost') {
 
 /* ---------- Spielstand ---------- */
 
-// page: sim | score | intro | t0..t3 (mit sub 0..1) | u1..u3 | ergebnis
+// page: sim | score | intro | t0..t3 (mit sub 0..1) | ergebnis
 // Zufälliges Haus: je Bauschritt eine beliebige Auswahl
 const randomHouse = () => STEPS.map(st => Math.floor(Math.random() * st.options.length));
 let state = { page: 'sim', ground: 'ufer', answers: randomHouse(), run: 1, sub: 0 };
@@ -157,7 +157,7 @@ function attachPick(c) {
 function applyStage() {
   if (!stage) return;
   const s = stage, page = state.page, token = pageToken;
-  const result = /^(score|intro|ergebnis|t\d|u\d)$/.test(page);
+  const result = /^(score|intro|ergebnis|t\d)$/.test(page);
   document.body.dataset.page = /^t\d$/.test(page) ? 'tour' : page;
 
   // Aus dem weißen Raum zurück in die Landschaft
@@ -190,7 +190,6 @@ function applyStage() {
 // Ergebnis: weißer Raum. Beim Aufdecken der Punkte steht das Haus heil und ganz da; für den Rundgang zoomt die Kamera hinein,
 // zieht es auseinander, fährt zum Bauteil und zeigt dort die Schäden.
 let exploded = false, broken = false;
-const COVER_MS = 450;                             // so lange braucht die Zwischenseite, bis sie das Bild deckt
 
 // Herabgefallene Trümmer verdecken Fundament und Besonderheit: dort ausblenden (beim Pfahlbau gehört der geknickte Pfahl dazu)
 function showDebris(kind = /^t\d$/.test(state.page) ? KINDS[Number(state.page[1])] : null) {
@@ -224,6 +223,23 @@ function aimPart(kind, instant = false) {
   stage.cameraTo({ dist: stage.cam.tgt.dist * (kind === 'extra' || kind === 'roof' ? 1.18 : 1.02) }, { instant });
 }
 
+// Wechsel zum nächsten Bauteil: Die Kamera fährt weich an und wieder aus
+const FLY_MS = 1400;
+function flyPart(kind, token) {
+  const from = { ...stage.cam.cur };
+  aimPart(kind);
+  const to = { ...stage.cam.tgt }, t0 = performance.now();
+  stage.cameraTo(from);
+  const step = now => {
+    if (token !== pageToken) return;
+    const u = Math.min(1, Math.max(0, (now - t0) / FLY_MS)), k = easeInOut(u), pose = {};
+    Object.keys(to).forEach(key => { pose[key] = from[key] + (to[key] - from[key]) * k; });
+    stage.cameraTo(pose, { instant: true });
+    if (u < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 async function enterResult(token) {
   const s = stage, page = state.page, stale = () => token !== pageToken;
   if (page === 'ergebnis') return;           // Endfolie deckt das Bild ab
@@ -240,16 +256,6 @@ async function enterResult(token) {
   }
   veil(false);
   s.setDrag(false); s.setPole(false);
-  if (/^u\d$/.test(page)) {
-    // Zwischenseite: Erst wenn sie das Bild ganz deckt, springt die Kamera schon zum nächsten Bauteil (Schäden bleiben, wie sie
-    // sind). Danach ist beim Aufdecken alles an seinem Platz und nichts fährt hin und her.
-    const next = KINDS[Number(page[1])];
-    if (!next) return;
-    await sleep(COVER_MS); if (stale()) return;
-    exploded = true; s.setExplode(true, { instant: true }); s.setShift(.22, 0);
-    s.setPartFx({ focus: next, hint: false }); aimPart(next, true); showDebris(next);
-    return;
-  }
   showDebris();
   if (page === 'score' || page === 'intro') {
     if (broken) { await showDamage(false); if (stale()) return; }
@@ -260,13 +266,15 @@ async function enterResult(token) {
   }
   s.setShift(.22, 0, true);
   const kind = KINDS[Number(page[1])];
+  const apart = exploded;                    // schon auseinandergezogen: nur noch von Teil zu Teil fahren
   if (!exploded) {
     // Auseinanderziehen, die Kamera fährt dabei in einem Zug mit
     s.setPartFx({ focus: null, hint: false });
     exploded = true; s.setExplode(true); s.focus('xo');
     await sleep(1500); if (stale()) return;
   }
-  s.setExplode(true); s.setPartFx({ focus: kind, hint: false }); aimPart(kind);
+  s.setExplode(true); s.setPartFx({ focus: kind, hint: false });
+  if (apart) flyPart(kind, token); else aimPart(kind);
   // Erst überblenden, wenn die Kamera steht
   if (!broken) { await sleep(1500); if (stale()) return; await showDamage(true); }
 }
@@ -283,7 +291,7 @@ function go(page, patch = {}) {
 let view = null, swapToken = 0;
 const ui = $('#ui');
 function pageKey() { return PAGE[pageType(state.page)].key(state); }
-const pageType = p => (/^t\d$/.test(p) ? 'tour' : /^u\d$/.test(p) ? 'between' : p);
+const pageType = p => (/^t\d$/.test(p) ? 'tour' : p);
 
 function show() {
   applyStage();
@@ -292,6 +300,8 @@ function show() {
   if (view && view.key === key) { view.update && view.update(state); return; }
   const token = ++swapToken;
   const old = view;
+  // Anderes Bauteil im Rundgang: Die neue Tafel kommt erst, wenn die Kamera fast da ist
+  const switching = /^t\d$/.test(state.page) && !!old && /^t\d:/.test(old.key) && !old.key.startsWith(`${state.page}:`);
   const arriving = /^t\d$/.test(state.page) && !exploded;     // erster Blick: Tafel erst, wenn die Kamerafahrt fertig ist
   if (old) { old.nodes.forEach(n => n.classList && n.classList.add('is-leaving')); if (old.dispose) old.dispose(); }
   setTimeout(() => {
@@ -299,6 +309,7 @@ function show() {
     const built = next.build(state);
     view = { key, ...built };
     if (arriving) built.nodes[0].classList.add('is-arriving');
+    else if (switching) built.nodes[0].classList.add('is-switching');
     ui.replaceChildren(...built.nodes);
     if (built.update) built.update(state);
   }, old ? 190 : 0);
