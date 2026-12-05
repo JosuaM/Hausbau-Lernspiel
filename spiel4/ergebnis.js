@@ -1,45 +1,15 @@
 // Version 4: Auswertung nach der Simulation.
-// Ablauf: Punkte werden aufgedeckt → „Was ist passiert?“ → je Bauteil Schaden ansehen, Grundregeln, Quiz → Übersicht (simulation.js).
+// Ablauf: Punkte werden aufgedeckt → „Was ist passiert?“ → je Bauteil Schaden ansehen, Grundregeln → Endfolie (simulation.js).
 // Bilder kommen aus szenen.js; 3D-Fahrten und Schäden im weißen Raum steuert enterResult() in simulation.js.
 'use strict';
 
-const SUBS = ['Was ist passiert?', 'Gut zu wissen', 'Quiz'];
-
-/* ---------- Bewertung für das Quiz ---------- */
+const SUBS = ['Was ist passiert?', 'Gut zu wissen'];
 
 const weakWalls = () => ['mud', 'tin'].includes(houseConfig().wall);
 const onEarth = () => houseConfig().foundation === 'earth';
-// Rangfolge je Bauteil (höher = hält besser). Dach und Besonderheit hängen vom restlichen Haus ab.
-function rankOf(kind, id) {
-  if (kind === 'foundation') return { brick: 8, stilts: 6, concrete: 4.5, earth: 4 }[id];
-  if (kind === 'wall') return { ferro: 9, brickwall: 7, tin: 5, mud: 2 }[id];
-  if (kind === 'roof') return weakWalls() ? { tinhip: 8, thatch: 3, tilegable: 2, concreteflat: 1 }[id] : { concreteflat: 10, tinhip: 8, tilegable: 4, thatch: 3 }[id];
-  return { platform: 9, vetiver: onEarth() ? 6 : 2, frame: 5, well: 1 }[id];
-}
 const sceneOpts = () => ({ weak: weakWalls(), earth: onEarth(), vetiver: houseConfig().extra === 'vetiver' && onEarth() });
 // In Szenen für andere Auswahlen gilt das Vetivergras nur, wenn es wirklich gepflanzt ist
 const sceneFor = (id, calm = false, more = {}) => SZ.part(id, { ...sceneOpts(), calm, ...more });
-
-const WHY_BEST = {
-  earth: 'Er ist fast gratis, löst sich aber im strömenden Wasser auf.',
-  concrete: 'Beton weicht nicht auf, liegt aber auf Bodenhöhe: Das Wasser läuft ins Haus.',
-  brick: 'Er hebt den Boden an, und Ziegel mit Mörtel lösen sich im Wasser nicht auf. Es bleiben nur etwa 10 cm Wasser im Haus.',
-  stilts: 'Das Wasser fließt unter dem Haus durch, statt gegen einen Sockel zu drücken. Die Schwachstelle bleibt Treibgut.',
-  mud: 'Lehm saugt sich voll und verliert dabei den größten Teil seiner Festigkeit.',
-  tin: 'Wellblech ist wasserdicht, gibt aber bei Stößen schnell nach.',
-  brickwall: 'Gebrannte Ziegel behalten im Wasser ihre Form und tragen viel mehr als Lehm oder Blech.',
-  ferro: 'Mörtel auf engem Drahtgitter ist fast wasserdicht und reißt kaum, auch bei Wellen und Treibgut.',
-  tinhip: 'Das Walmdach ist leicht, fest verschraubt und bietet dem Wind mit vier schrägen Seiten wenig Angriffsfläche.',
-  concreteflat: 'Der Sturm kann die schwere Decke nicht anheben, und gemauerte oder Ferrozement-Wände können sie tragen.',
-  tilegable: 'Tonziegel sind schwer und fliegen bei Sturm trotzdem einzeln weg.',
-  thatch: 'Gras ist leicht und drückt die Wände nicht ein, wird im Sturm aber herausgerissen.',
-  platform: 'Sie hebt die ganze Hausstelle über den Wasserstand. So kommt das Wasser gar nicht erst an Wand und Fundament.',
-  well: 'Er schützt das Trinkwasser, nicht das Haus.',
-  vetiver: 'Die bis zu 3 m tiefen Wurzeln halten die Erde fest. Das wirkt aber nur, wenn auch Erde da ist, die weggespült werden kann.',
-  frame: 'Die Streben halten Wände und Dach zusammen. Gegen das Wasser selbst hilft das nicht.',
-};
-// Kurzer Satz, wenn die roof-Wahl an den Wänden scheitert
-const whyWorst = id => (id === 'concreteflat' && weakWalls() ? 'Die schwere Decke würde deine Wände eindrücken.' : WHY_BEST[id]);
 
 const LEARN = {
   foundation: [
@@ -127,7 +97,7 @@ PAGE.score = {
     side.append(el('span', 'tag', 'Zusatzinfo · zählt nicht zur Punktzahl'), el('b', null, `${scaleName('availability')}: ${av} von 5`), dots,
       el('p', 'small', scaleHelp('availability')));
 
-    const left = pane(el('p', 'eyebrow', 'Dein Ergebnis · Festland'), ringSlot, words, bars, side);
+    const left = pane(ringSlot, words, bars, side);
     left.classList.add('reveal-pane');
     const next = button('Weiter', () => go('intro'), 'primary', 'next', true);
     next.classList.add('reveal-next');
@@ -157,128 +127,40 @@ PAGE.score = {
 
 /* ---------- Übergang: Was ist passiert? ---------- */
 
+const INTRO_MS = 2600;                            // Satz einblenden, gut 2 s stehen lassen, dann geht es von selbst weiter
+const NEXT_MS = 4000;                             // so lange dauert es auf den Infokarten, bis „Weiter“ auftaucht
+const ARRIVE_MS = 2800;                           // erster Blick ins Haus: so spät erscheint die Karte selbst (ergebnis.css)
+
+// Nur der Satz in der Mitte, keine Knöpfe
 PAGE.intro = {
   key: () => 'intro',
   build() {
-    const wrap = el('div', 'view intro');
-    const list = el('ol', 'plan');
-    STEPS.forEach((st, i) => {
-      const li = el('li'), ic = el('span', 'ic'), txt = el('div');
-      ic.append(icon(st.kind === 'extra' ? 'star' : st.kind));
-      txt.append(el('small', null, st.name), el('strong', null, chosenOption(i)?.text || '–'));
-      li.style.animationDelay = `${.35 + i * .18}s`;
-      li.append(ic, txt); list.append(li);
-    });
-    const left = pane(el('p', 'eyebrow', 'Nach der Flut'), el('h1', null, 'Okay, jetzt schauen wir uns an, was passiert ist.'), list);
-    left.classList.add('intro-pane');
-    wrap.append(left, bar(backBtn(() => go('score')), el('span', 'grow'), button('Los geht’s', () => go('t0', { sub: 0 }), 'primary big', 'next', true)));
-    return { nodes: [wrap] };
+    const wrap = el('div', 'view between');
+    wrap.append(el('h1', null, 'Okay, jetzt schauen wir uns an, was passiert ist.'));
+    const timer = setTimeout(() => go('t0', { sub: 0 }), INTRO_MS);
+    return { nodes: [wrap], dispose: () => clearTimeout(timer) };
   },
 };
 
 /* ---------- Zwischenschritt: ein Teil ist fertig, jetzt kommt das nächste ---------- */
 
-const ARTICLE = { foundation: 'das Fundament', wall: 'die Wand', roof: 'das Dach', extra: 'die Besonderheit' };
+const DONE_MS = 1100;                             // so lange steht das Häkchen, dann geht es von selbst weiter
 
-// Seite u1..u3: die Nummer ist das Bauteil, das als Nächstes kommt
+// Seite u1..u4: die Nummer zählt das Bauteil, das gerade fertig ist. Nur Häkchen und Name, keine Knöpfe.
 PAGE.between = {
   key: s => s.page,
   build(s) {
-    const n = Number(s.page[1]), done = STEPS[n - 1], next = STEPS[n], asked = state.quiz[done.kind];
-    const wrap = el('div', 'view between');
-
+    const n = Number(s.page[1]), wrap = el('div', 'view between');
     const check = el('span', 'done-check'); check.append(icon('check'));
-    const head = el('div', 'done-head'), txt = el('div');
-    txt.append(el('p', 'eyebrow', `Teil ${n} von ${STEPS.length} geschafft`), el('h2', null, `${done.name} abgeschlossen`));
-    if (asked) txt.append(el('p', 'small', asked.right ? 'Quiz richtig beantwortet' : 'Quiz: diesmal nicht ganz'));
-    head.append(check, txt);
-
-    const coming = el('div', 'coming'), ic = el('span', 'ic');
-    ic.append(icon(next.kind === 'extra' ? 'star' : next.kind));
-    const name = el('h1', null, `Jetzt kommt ${ARTICLE[next.kind]}`);
-    const choice = el('div', 'coming-choice'), what = el('div');
-    what.append(el('small', null, 'Deine Wahl'), el('strong', null, chosenOption(n)?.text || '–'));
-    choice.append(ic, what);
-    coming.append(name, choice);
-
-    const left = pane(head, coming);
-    left.classList.add('between-pane');
-    wrap.append(tourProgress(n, -1), left, bar(backBtn(() => go(`t${n - 1}`, { sub: SUBS.length - 1 })), el('span', 'grow'),
-      button('Übersicht', () => go('ergebnis'), 'ghost', 'grid'), button(`Weiter zu: ${next.name}`, () => go(`t${n}`, { sub: 0 }), 'primary big', 'next', true)));
-    return { nodes: [wrap] };
+    wrap.append(check, el('h1', null, `${STEPS[n - 1].name} abgeschlossen`));
+    const timer = setTimeout(() => (n < STEPS.length ? go(`t${n}`, { sub: 0 }) : go('ergebnis')), DONE_MS);
+    return { nodes: [wrap], dispose: () => clearTimeout(timer) };
   },
 };
 
 /* ---------- Rundgang je Bauteil ---------- */
 
-function tourProgress(i, sub) {
-  const p = el('div', 'progress tourprog');
-  STEPS.forEach((st, k) => {
-    const g = el('div', `pgroup${k === i ? ' is-here' : ''}`);
-    const segs = el('div', 'psegs');
-    SUBS.forEach((_, n) => segs.append(el('i', `pseg${k < i || (k === i && n < sub) ? ' is-done' : k === i && n === sub ? ' is-now' : ''}`)));
-    g.append(el('span', null, st.name), segs);
-    g.onclick = () => go(`t${k}`, { sub: 0 });
-    p.append(g);
-  });
-  return p;
-}
-
 const figure = (html, cls = '') => { const f = el('div', `scene ${cls}`); f.innerHTML = html; return f; };
-
-function quizBody(kind, i, onDone) {
-  const step = STEPS[i], chosen = chosenOption(i);
-  const best = step.options.reduce((a, b) => (rankOf(kind, b.id) > rankOf(kind, a.id) ? b : a));
-  const wasBest = chosen.id === best.id;
-  const others = step.options.filter(o => o.id !== chosen.id);
-  const target = wasBest ? others.reduce((a, b) => (rankOf(kind, b.id) > rankOf(kind, a.id) ? b : a)) : best;
-  const Q = wasBest
-    ? { foundation: 'Welches andere Fundament kommt deinem am nächsten?', wall: 'Welche andere Wand kommt deiner am nächsten?', roof: 'Welches andere Dach wäre noch am ehesten gegangen?', extra: 'Welche andere Besonderheit hätte am meisten gebracht?' }[kind]
-    : { foundation: 'Welches Fundament hätte am besten gehalten?', wall: 'Welche Wand hätte am besten gehalten?', roof: 'Welches Dach passt am besten zu deinen Wänden?', extra: 'Was hätte dein Haus am besten vor der Flut geschützt?' }[kind];
-
-  const box = el('div', 'quiz');
-  if (wasBest) box.append(el('p', 'quiz-pre', `Stark: ${chosen.text} war schon die beste Wahl.`));
-  box.append(el('h2', null, Q));
-  const list = el('div', 'answers'), result = el('div', 'feedback');
-  const buttons = others.map(o => {
-    const b = el('button', 'answer'); b.type = 'button';
-    const pic = figure(sceneFor(o.id, true), 'thumb'), mark = el('span', 'mark');
-    b.append(pic, el('strong', null, o.text), mark);
-    b.onclick = () => answer(o.id, true);
-    list.append(b);
-    return { o, b, mark };
-  });
-
-  function answer(id, fresh) {
-    state.quiz = { ...state.quiz, [kind]: { pick: id, right: id === target.id } };
-    const pick = others.find(o => o.id === id);
-    const right = id === target.id, better = !wasBest && rankOf(kind, id) > rankOf(kind, chosen.id), same = !wasBest && rankOf(kind, id) === rankOf(kind, chosen.id);
-    const tone = right ? 'good' : better ? 'mid' : 'bad';
-    box.classList.add('is-answered');
-    buttons.forEach(({ o, b, mark }) => {
-      b.disabled = true;
-      const cls = o.id === target.id ? 'is-right' : o.id === id ? `is-picked is-${tone}` : 'is-off';
-      b.classList.add(...cls.split(' '));
-      mark.replaceChildren(...(o.id === target.id ? [icon('check')] : o.id === id ? [icon(better ? 'info' : 'x')] : []));
-    });
-    const head = right ? 'Richtig!'
-      : wasBest ? 'Nicht ganz, da gibt es eine bessere Alternative.'
-      : better ? 'Leider nicht ganz, aber besser als deine Wahl.'
-      : same ? 'Nein, das hätte nicht mehr gebracht.'
-      : 'Nein, das wäre sogar noch schlechter.';
-    const verdict = el('div', `fb-head ${tone}`), ic = el('span', 'ic'); ic.append(icon(right ? 'check' : better ? 'info' : 'x'));
-    verdict.append(ic, el('h3', null, head));
-    result.replaceChildren(verdict);
-    if (!right) result.append(el('p', 'fb-pick', `${pick.text}: ${whyWorst(pick.id)}`), el('p', 'eyebrow', wasBest ? 'Am nächsten dran' : 'Die beste Antwort'), el('h2', null, target.text));
-    result.append(figure(sceneFor(target.id, false, { holds: true })), el('p', 'fb-why', WHY_BEST[target.id]));
-    if (fresh) result.classList.add('is-new');
-    onDone();
-  }
-  box.append(list, result);
-  const done = state.quiz[kind];
-  if (done) queueMicrotask(() => answer(done.pick, false));
-  return box;
-}
 
 PAGE.tour = {
   key: s => `${s.page}:${s.sub}`,
@@ -289,12 +171,12 @@ PAGE.tour = {
     const out = outcome(kind, dmg), W = o && V3.WARUM[o.id];
     const eyebrow = el('p', 'eyebrow', `${step.name} · ${SUBS[sub]}`);
 
-    // Nach dem Quiz kommt erst der Zwischenschritt „fertig, jetzt kommt …“, nach dem letzten Teil die Übersicht
-    const nextPage = () => (i === STEPS.length - 1 ? go('ergebnis') : go(`u${i + 1}`));
+    // Nach „Gut zu wissen“ kommt kurz das Häkchen (u-Seite), danach das nächste Teil bzw. das Gesamtergebnis
+    const nextPage = () => go(`u${i + 1}`);
     const forward = () => (sub < SUBS.length - 1 ? go(s.page, { sub: sub + 1 }) : nextPage());
-    const backward = () => (sub > 0 ? go(s.page, { sub: sub - 1 }) : i > 0 ? go(`u${i}`) : go('intro'));
-    const nextLabel = [`Gut zu wissen`, 'Zum Quiz', i === STEPS.length - 1 ? 'Zur Übersicht' : `${step.name} abschließen`][sub];
-    const next = button(nextLabel, forward, 'primary', 'next', true);
+    const backward = () => (sub > 0 ? go(s.page, { sub: sub - 1 }) : i > 0 ? go(`t${i - 1}`, { sub: SUBS.length - 1 }) : go('score'));
+    const next = button('Weiter', forward, 'primary', 'next', true);
+    next.classList.add('reveal-next');
 
     // Bild und Begründung passen zu dem, was wirklich passiert ist: Plattform hält trocken, ohne Wände fällt das Dach
     const dry = houseConfig().extra === 'platform' && (kind === 'foundation' || kind === 'wall');
@@ -310,7 +192,7 @@ PAGE.tour = {
       const badge = el('span', `verdict ${out.state}`, `Deine Wahl: ${o.text}`);
       content = [eyebrow, el('h1', null, out.head), badge, figure(sceneFor(shot, false, { holds: o.id === 'stilts' && out.state !== 'bad' }), 'framed'), el('p', 'lead', out.text)];
       if (whyText) { const why = el('div', 'note'); why.append(el('b', null, 'Warum?'), el('p', null, whyText)); content.push(why); }
-    } else if (sub === 1) {
+    } else {
       content = [eyebrow, el('h1', null, 'Worauf kommt es an?')];
       LEARN[kind].forEach((c, n) => {
         const card = el('div', 'idea'), txt = el('div', 'idea-txt'), num = el('span', 'num', String(n + 1)), head = el('div', 'idea-head');
@@ -320,23 +202,12 @@ PAGE.tour = {
         card.append(figure(SZ.idea(c.art)), txt);
         content.push(card);
       });
-    } else {
-      next.disabled = !state.quiz[kind];
-      content = [eyebrow, quizBody(kind, i, () => { next.disabled = false; })];
     }
     const left = pane(...content);
     left.classList.add('tour-pane');
 
-    // Vorher/Nachher: zeigt das Haus heil oder mit den Schäden
-    const swap = el('div', 'glass ba');
-    [['Vor der Flut', false], ['Nach der Flut', true]].forEach(([label, broken]) => {
-      const b = el('button', broken ? 'is-on' : '', label); b.type = 'button';
-      b.onclick = () => { [...swap.children].forEach(c => c.classList.toggle('is-on', c === b)); showDamage(broken); };
-      swap.append(b);
-    });
-
-    wrap.append(tourProgress(i, sub), left, swap, bar(backBtn(backward), el('span', 'grow'),
-      button('Übersicht', () => go('ergebnis'), 'ghost', 'grid'), next));
-    return { nodes: [wrap] };
+    wrap.append(left, bar(backBtn(backward), el('span', 'grow'), next));
+    const timer = setTimeout(() => next.classList.add('is-on'), NEXT_MS + (exploded ? 0 : ARRIVE_MS));
+    return { nodes: [wrap], dispose: () => clearTimeout(timer) };
   },
 };
