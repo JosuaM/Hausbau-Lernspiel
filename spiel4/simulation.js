@@ -82,7 +82,7 @@ function iconButton(name, title, onTap, cls = 'ghost') {
 
 /* ---------- Spielstand ---------- */
 
-// page: sim | score | intro | t0..t3 (mit sub 0..1) | u1..u4 | ergebnis
+// page: sim | score | intro | t0..t3 (mit sub 0..1) | u1..u3 | ergebnis
 // Zufälliges Haus: je Bauschritt eine beliebige Auswahl
 const randomHouse = () => STEPS.map(st => Math.floor(Math.random() * st.options.length));
 let state = { page: 'sim', ground: 'ufer', answers: randomHouse(), run: 1, sub: 0 };
@@ -166,7 +166,8 @@ function applyStage() {
     s.setWhiteRoom(false); s.setExplode(false, { instant: true }); whiteNow = false; exploded = false; broken = false; showDebris();
     document.body.classList.remove('is-white'); floodOn = false; s.setFlood(false, false);
   }
-  s.setMeadow(false); s.setDrag(false); s.setAuto(0); s.setShift(0); s.setClear(false);
+  s.setMeadow(false); s.setDrag(false); s.setAuto(0); s.setClear(false);
+  if (!result) s.setShift(0);                 // im Ergebnis bleibt das Bild stehen, sonst springt es beim Seitenwechsel
   if (floodOn && page !== 'sim' && !result) { s.setFlood(false, false); floodOn = false; }
 
   s.setView('house');
@@ -189,29 +190,38 @@ function applyStage() {
 // Ergebnis: weißer Raum. Beim Aufdecken der Punkte steht das Haus heil und ganz da; für den Rundgang zoomt die Kamera hinein,
 // zieht es auseinander, fährt zum Bauteil und zeigt dort die Schäden.
 let exploded = false, broken = false;
+const COVER_MS = 450;                             // so lange braucht die Zwischenseite, bis sie das Bild deckt
 
 // Herabgefallene Trümmer verdecken Fundament und Besonderheit: dort ausblenden (beim Pfahlbau gehört der geknickte Pfahl dazu)
-function showDebris() {
+function showDebris(kind = /^t\d$/.test(state.page) ? KINDS[Number(state.page[1])] : null) {
   const debris = stage.scene.getObjectByName('schaden');
   if (!debris) return;
-  const kind = /^t\d$/.test(state.page) ? KINDS[Number(state.page[1])] : null;
   debris.visible = !(kind === 'extra' || (kind === 'foundation' && houseConfig().foundation !== 'stilts'));
 }
 
-// Schäden im weißen Raum ein- oder ausschalten (hinter einem kurzen weißen Blinzeln, weil das Nachrechnen kurz stockt)
+// Schäden im weißen Raum ein- oder ausschalten: Das alte Bild bleibt als Standbild liegen und blendet weich ins neue über
+// (das Nachrechnen stockt kurz, hinter dem Standbild sieht man das nicht).
+const FADE_MS = 1100;                             // so lang wie der Übergang von .ghost in simulation.css
 async function showDamage(on) {
   const s = stage, token = pageToken;
   if (!s || broken === on) return;
   broken = on;
-  veilEl.classList.add('is-white'); veil(true, ''); await sleep(360);
+  const ghost = s.freezeFrame();
   const fx = /^t\d$/.test(state.page) ? { focus: KINDS[Number(state.page[1])], hint: false } : { focus: null, hint: state.page === 'ergebnis' };
   s.setPartFx({ focus: null, hint: false, hover: null });
   s.setFlood(on, false); floodOn = on;
   if (on) s.setWhiteRoom(true);               // lässt die Schäden zur Ruhe kommen und friert sie ein
   s.setPartFx(token === pageToken ? fx : { focus: null, hint: false });
   showDebris();
-  await sleep(60); veil(false);
-  setTimeout(() => { if (!veilEl.classList.contains('is-on')) veilEl.classList.remove('is-white'); }, 380);
+  requestAnimationFrame(() => requestAnimationFrame(() => ghost.classList.add('is-out')));
+  setTimeout(() => ghost.remove(), FADE_MS + 200);
+  await sleep(FADE_MS);
+}
+
+// Kamera auf ein Bauteil in der Explosionsansicht
+function aimPart(kind, instant = false) {
+  stage.focus(`xo_${kind}`);
+  stage.cameraTo({ dist: stage.cam.tgt.dist * (kind === 'extra' || kind === 'roof' ? 1.18 : 1.02) }, { instant });
 }
 
 async function enterResult(token) {
@@ -230,6 +240,16 @@ async function enterResult(token) {
   }
   veil(false);
   s.setDrag(false); s.setPole(false);
+  if (/^u\d$/.test(page)) {
+    // Zwischenseite: Erst wenn sie das Bild ganz deckt, springt die Kamera schon zum nächsten Bauteil (Schäden bleiben, wie sie
+    // sind). Danach ist beim Aufdecken alles an seinem Platz und nichts fährt hin und her.
+    const next = KINDS[Number(page[1])];
+    if (!next) return;
+    await sleep(COVER_MS); if (stale()) return;
+    exploded = true; s.setExplode(true, { instant: true }); s.setShift(.22, 0);
+    s.setPartFx({ focus: next, hint: false }); aimPart(next, true); showDebris(next);
+    return;
+  }
   showDebris();
   if (page === 'score' || page === 'intro') {
     if (broken) { await showDamage(false); if (stale()) return; }
@@ -238,27 +258,17 @@ async function enterResult(token) {
     s.focus('overview'); s.setShift(.17, 0, true);
     return;
   }
-  if (/^u\d$/.test(page)) {
-    // Häkchen-Seite (deckt das Bild ab): Kamera schon zurück aufs ganze Haus, nur das nächste Bauteil bleibt deutlich (Schäden bleiben, wie sie sind)
-    const next = KINDS[Number(page[1])];
-    if (!next) return;                       // nach dem letzten Teil folgt das Gesamtergebnis
-    exploded = true; s.setExplode(true); s.setShift(.17, 0, true);
-    s.setPartFx({ focus: next, hint: false }); s.focus('xo');
-    return;
-  }
   s.setShift(.22, 0, true);
   const kind = KINDS[Number(page[1])];
   if (!exploded) {
-    // Erst nah an das ganze Haus heran, dann auseinanderziehen
+    // Auseinanderziehen, die Kamera fährt dabei in einem Zug mit
     s.setPartFx({ focus: null, hint: false });
-    s.focus('overview'); s.cameraTo({ dist: s.cam.tgt.dist * .72, az: .5 });
-    await sleep(1300); if (stale()) return;
     exploded = true; s.setExplode(true); s.focus('xo');
-    await sleep(1400); if (stale()) return;
+    await sleep(1500); if (stale()) return;
   }
-  s.setExplode(true); s.setPartFx({ focus: kind, hint: false }); s.focus(`xo_${kind}`);
-  s.cameraTo({ dist: s.cam.tgt.dist * (kind === 'extra' || kind === 'roof' ? 1.18 : 1.02) });
-  if (!broken) { await sleep(900); if (stale()) return; await showDamage(true); }
+  s.setExplode(true); s.setPartFx({ focus: kind, hint: false }); aimPart(kind);
+  // Erst überblenden, wenn die Kamera steht
+  if (!broken) { await sleep(1500); if (stale()) return; await showDamage(true); }
 }
 
 /* ---------- Seitenwechsel ---------- */
@@ -529,6 +539,7 @@ PAGE.sim = {
     stage.setDamageStaged(true);              // Wandbruch und Dachknick laufen erst ab, wenn die Kamera da ist
     let raf = 0, stop = null, stopTimer = 0, leadTimer = 0, finished = false, collapsed = false, stopId = 0;
     let last = performance.now(), announce = 0, intro = 0, gap = GAP_S, arrived = null, stand = 0, hours = 0, windT = 1;
+    let frozen = false;                       // Infokarte offen: Uhr, Pegel, Wetter und Wasser stehen
     const depthCm = () => Math.max(0, Math.round((1 - (stage.state.floorY || 0)) * 100));
     let shown = 0, pace = 1, done = 0, expected = null;
 
@@ -571,6 +582,8 @@ PAGE.sim = {
     function showCard(st, spot, at, id) {
       const c = { cfg, depth: depthCm() };
       anchor = hole ? null : at ? new THREE.Vector3(at.x, at.y, at.z) : anchorFor(st.id, spot);
+      // Zeit steht; bei Schäden läuft nur noch die Animation in Zeitlupe, es kommt nichts Neues dazu
+      frozen = true; stage.setFloodPaused(true); stage.setDamageHold(true);
       if (st.slow) { stage.setSpeed(hole ? SLOWMO_ROOF : SLOWMO); stage.setPaused(false); }
       if (hole) { stage.tearRoof(); anchor = new THREE.Vector3(hole.x, hole.y, hole.z); }
       if (id) stage.playDamage(id);                         // jetzt passiert es, vor der Kamera
@@ -588,6 +601,7 @@ PAGE.sim = {
       stop = null; gap = stage.floodInfo().done ? 1 : GAP_S; anchor = null; hole = null;
       clearTimeout(stopTimer); clearTimeout(leadTimer);
       card.classList.remove('is-on'); wrap.classList.remove('is-stop');
+      frozen = false; stage.setFloodPaused(false);
       stage.setPaused(false); stage.setSpeed(pace);
       overview();
     }
@@ -628,7 +642,7 @@ PAGE.sim = {
       raf = requestAnimationFrame(loop);
       const real = Math.max(0, (now - last) / 1000), dt = Math.min(.05, real); last = now;
       if (!stage) return;
-      progress(Math.min(.25, real));
+      if (!frozen) progress(Math.min(.25, real));
       drawPointer();
       if (announce < ANNOUNCE_S) {
         announce += Math.min(.25, real);
@@ -650,7 +664,7 @@ PAGE.sim = {
       if (!stop && gap > 0) gap = Math.max(0, gap - dt);
       if (!stop) stage.setDamageHold(gap > 0 || queue.length > 0);
       if (f.done && !stop && !gap && !queue.length) stand = Math.min(STAND_S, stand + dt);
-      readouts(f, dt);
+      if (!frozen) readouts(f, dt);
       if (!floodOn || finished) return;
       if (!stop) { pace += (paceFor(shown, f.done) - pace) * Math.min(1, dt * 1.5); stage.setSpeed(pace); }
       // Auslöser laufend prüfen (auch während eines Stopps) und der Reihe nach zeigen
@@ -665,7 +679,7 @@ PAGE.sim = {
         if (!st.last) { queue.push(item); return; }
         // Haus komplett eingestürzt: alles Wartende verfällt, diese Karte kommt sofort
         collapsed = true; queue.length = 0;
-        if (stop) { clearTimeout(stopTimer); clearTimeout(leadTimer); card.classList.remove('is-on'); anchor = null; hole = null; stop = null; stage.setSpeed(1); }
+        if (stop) { clearTimeout(stopTimer); clearTimeout(leadTimer); card.classList.remove('is-on'); anchor = null; hole = null; stop = null; frozen = false; stage.setFloodPaused(false); stage.setSpeed(1); }
         gap = 0; startStop(item);
       });
       // Schäden ohne eigene Karte nicht zurückhalten
@@ -678,7 +692,7 @@ PAGE.sim = {
       nodes: [wrap],
       dispose() {
         cancelAnimationFrame(raf); clearTimeout(stopTimer); clearTimeout(leadTimer);
-        if (stage) { stage.setPaused(false); stage.setSpeed(1); stage.setDamageHold(false); stage.setDamageStaged(false); }
+        if (stage) { stage.setPaused(false); stage.setFloodPaused(false); stage.setSpeed(1); stage.setDamageHold(false); stage.setDamageStaged(false); }
       },
     };
   },

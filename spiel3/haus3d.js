@@ -4612,7 +4612,7 @@ const Haus3D = (() => {
     }
     let last = performance.now(), shiftNow = 0, shiftNowY = 0, landK = 0, lodAt = 0, lodTiny = null;
     const _lodV = new THREE.Vector3();
-    let paused = false, whiteRoom = false, dead = false, simSpeed = 1;
+    let paused = false, floodPaused = false, whiteRoom = false, dead = false, simSpeed = 1;
     let ruht = false;
     function setSleep(on) { ruht = !!on; }
     function frame(now) {
@@ -4669,7 +4669,7 @@ const Haus3D = (() => {
       if (worldOn && cloudDeck) cloudDeck.rotation.y += dt * .011;
       if (worldOn && scud) { scud.rotation.y += dt * .03; scud.material.map.offset.y = Math.sin(now * .00005) * .03; }
       if (worldOn) stepStorm(now, now / 1000, dt, c);
-      if (flut) { if (worldOn && !paused) flut.step(dt * simSpeed, now / 1000, { x: c.tx, z: c.tz }); water.visible = !worldOn && floodG.visible; }
+      if (flut) { if (worldOn && !paused && !floodPaused) flut.step(dt * simSpeed, now / 1000, { x: c.tx, z: c.tz }); water.visible = !worldOn && floodG.visible; }
       if (schaden && (worldOn || whiteRoom) && !paused) schaden.step(dt * simSpeed);
       else if (floodG.userData.target != null) {
         const tgt = floodG.userData.target, cur = floodG.scale.y, rate = floodG.userData.rate, goal = Math.max(.001, tgt);
@@ -4842,6 +4842,16 @@ const Haus3D = (() => {
     }
     function setPartFx(o) { ['focus', 'hover', 'hint'].forEach(k => { if (o[k] !== undefined) fxState[k] = o[k]; }); fxApply(); }
     function setPaused(on) { paused = !!on; }
+    // Standbild des jetzigen Bildes über die Bühne legen (zum weichen Überblenden, nur ohne Landschaft). Der Aufrufer entfernt es.
+    function freezeFrame() {
+      renderer.render(houseScene, camera);
+      const shot = document.createElement('canvas'); shot.width = canvas.width; shot.height = canvas.height; shot.className = 'stage';
+      shot.getContext('2d').drawImage(canvas, 0, 0);
+      const ghost = document.createElement('div'); ghost.className = 'ghost'; ghost.append(shot); canvas.after(ghost);
+      return ghost;
+    }
+    // Nur das Wasser anhalten (Zeit steht), Schadensanimationen laufen weiter
+    function setFloodPaused(on) { floodPaused = !!on; }
     // Zeitlupe für Flut und Schäden (1 = normal)
     function setSpeed(k) { simSpeed = k; }
     function setDamageHold(on) { if (schaden && schaden.setHold) schaden.setHold(on); }
@@ -4929,7 +4939,7 @@ const Haus3D = (() => {
     // damageInfo(): was die Flut mit diesem Haus macht (Texte und Werte je Bauteil, für Simulation und Ergebnis)
     const damageInfo = cfg => schaden ? schaden.summary(cfg || state.cfg) : null;
     const damageState = () => schaden ? schaden.info() : null;
-    return { setSleep, warmParts, setPartFx, setExplode, setWhiteRoom, setPaused, setSpeed, setDamageHold, setBlowAway, setDamageStaged, playDamage, hintDamage, hintRoof, roofTearSpot, tearRoof, cameraTo, pick, partSamples, project, busy, destroy, parts: { platformG, foundG, wallG, roofG, extraG }, isChar: CHAR, floodInfo, damageInfo, damageState, flut, _schaden: schaden, setHouse, focus, setView, setShift, setAuto, setFlood, setClear, setPole, setRain, setRecord, setMeadow, setDrag, snapshot, resize, state, renderer, cam, camera, fx, scene: houseScene, dyn };
+    return { setSleep, warmParts, setPartFx, setExplode, setWhiteRoom, setPaused, freezeFrame, setFloodPaused, setSpeed, setDamageHold, setBlowAway, setDamageStaged, playDamage, hintDamage, hintRoof, roofTearSpot, tearRoof, cameraTo, pick, partSamples, project, busy, destroy, parts: { platformG, foundG, wallG, roofG, extraG }, isChar: CHAR, floodInfo, damageInfo, damageState, flut, _schaden: schaden, setHouse, focus, setView, setShift, setAuto, setFlood, setClear, setPole, setRain, setRecord, setMeadow, setDrag, snapshot, resize, state, renderer, cam, camera, fx, scene: houseScene, dyn };
   }
 
   // kit: Materialien und Bau-Helfer für die 3D-Querschnitte (schnitt3d.js), damit sie dieselben Texturen zeigen wie das Haus

@@ -35,6 +35,9 @@ ul, ol { padding: 0; list-style: none; }
 #backdrop { position: fixed; inset: 0; background: radial-gradient(70% 60% at 14% 8%, rgba(70, 120, 188, .55), transparent 62%), radial-gradient(70% 60% at 92% 96%, rgba(190, 104, 50, .4), transparent 64%), linear-gradient(160deg, #1a2634, #0e1621); }
 #white { position: fixed; inset: 0; background: radial-gradient(60% 55% at 60% 40%, #ffffff, #ebe8e2); opacity: 0; transition: opacity .5s ease; }
 body.is-white #white { opacity: 1; }
+/* Standbild zum Überblenden (vorher → nach der Flut): gleicher Hintergrund wie #white */
+.ghost { position: absolute; inset: 0; background: radial-gradient(60% 55% at 60% 40%, #ffffff, #ebe8e2); pointer-events: none; transition: opacity 1.1s ease-in-out; }
+.ghost.is-out { opacity: 0; }
 #stages { position: fixed; inset: 0; transition: filter .7s ease; }
 #stages.is-soft { filter: blur(.55rem) brightness(.78) saturate(.9); }
 .stage { position: absolute; inset: 0; width: 100vw; height: 100vh; display: block; }

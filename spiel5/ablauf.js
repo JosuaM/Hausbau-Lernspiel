@@ -15,7 +15,7 @@ const Ablauf = (() => {
 
   if (on) {
     // Die Gestaltung der Flut liegt schon bereit und wird erst beim Wechsel eingeschaltet
-    ['simulation.css?v=19', 'ergebnis.css?v=8'].forEach(datei => {
+    ['simulation.css?v=20', 'ergebnis.css?v=9'].forEach(datei => {
       const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `../spiel5/${datei}`; l.media = 'not all'; l.dataset.flut = '';
       document.head.append(l);
     });
@@ -55,7 +55,7 @@ const Ablauf = (() => {
   function ladeSkript(src) {
     return new Promise((ok, fehler) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = fehler; document.body.append(s); });
   }
-  const flutSkript = on ? ladeSkript('../spiel5/flut-teil.js?v=1') : null;
+  const flutSkript = on ? ladeSkript('../spiel5/flut-teil.js?v=3') : null;
 
   // Die 3D-Welt wandert vom Hausbau zur Flut: gleiche Seite, nichts wird neu geladen
   async function starteFlut(antworten, seite) {

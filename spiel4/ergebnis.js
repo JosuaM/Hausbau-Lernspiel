@@ -92,9 +92,9 @@ PAGE.score = {
     const bars = el('div', 'ratings'); bars.append(...rows.map(r => r.row));
 
     const side = el('div', 'side-info reveal-side');
-    const av = ratings.availability || 0, dots = el('div', 'rbar avail');
-    for (let n = 0; n < 5; n++) dots.append(el('i', n < av ? 'on' : ''));
-    side.append(el('span', 'tag', 'Zusatzinfo · zählt nicht zur Punktzahl'), el('b', null, `${scaleName('availability')}: ${av} von 5`), dots,
+    const av = ratings.availability || 0;
+    const avWord = av >= 4 ? 'gut' : av >= 3 ? 'mittelmäßig' : 'nicht so gut';
+    side.append(el('span', 'tag', 'Zusatzinfo · zählt nicht zur Punktzahl'), el('b', null, `${scaleName('availability')}: ${avWord}`),
       el('p', 'small', scaleHelp('availability')));
 
     const left = pane(ringSlot, words, bars, side);
@@ -144,16 +144,16 @@ PAGE.intro = {
 
 /* ---------- Zwischenschritt: ein Teil ist fertig, jetzt kommt das nächste ---------- */
 
-const DONE_MS = 1100;                             // so lange steht das Häkchen, dann geht es von selbst weiter
+const DONE_MS = 1600;                             // so lange steht der Satz, dann geht es von selbst weiter
+const NEXT_UP = { wall: 'der Wand', roof: 'dem Dach', extra: 'der Besonderheit' };
 
-// Seite u1..u4: die Nummer zählt das Bauteil, das gerade fertig ist. Nur Häkchen und Name, keine Knöpfe.
+// Seite u1..u3: die Nummer zählt das Bauteil, das gerade fertig ist. Nur ein Satz zum nächsten Teil, keine Knöpfe.
 PAGE.between = {
   key: s => s.page,
   build(s) {
     const n = Number(s.page[1]), wrap = el('div', 'view between');
-    const check = el('span', 'done-check'); check.append(icon('check'));
-    wrap.append(check, el('h1', null, `${STEPS[n - 1].name} abgeschlossen`));
-    const timer = setTimeout(() => (n < STEPS.length ? go(`t${n}`, { sub: 0 }) : go('ergebnis')), DONE_MS);
+    wrap.append(el('h1', null, `Weiter geht’s mit ${NEXT_UP[STEPS[n].kind]}`));
+    const timer = setTimeout(() => go(`t${n}`, { sub: 0 }), DONE_MS);
     return { nodes: [wrap], dispose: () => clearTimeout(timer) };
   },
 };
@@ -171,8 +171,8 @@ PAGE.tour = {
     const out = outcome(kind, dmg), W = o && V3.WARUM[o.id];
     const eyebrow = el('p', 'eyebrow', `${step.name} · ${SUBS[sub]}`);
 
-    // Nach „Gut zu wissen“ kommt kurz das Häkchen (u-Seite), danach das nächste Teil bzw. das Gesamtergebnis
-    const nextPage = () => go(`u${i + 1}`);
+    // Nach „Gut zu wissen“ kommt kurz der Zwischensatz (u-Seite); nach dem letzten Teil geht es direkt zur Endfolie
+    const nextPage = () => go(i + 1 < STEPS.length ? `u${i + 1}` : 'ergebnis');
     const forward = () => (sub < SUBS.length - 1 ? go(s.page, { sub: sub + 1 }) : nextPage());
     const backward = () => (sub > 0 ? go(s.page, { sub: sub - 1 }) : i > 0 ? go(`t${i - 1}`, { sub: SUBS.length - 1 }) : go('score'));
     const next = button('Weiter', forward, 'primary', 'next', true);
