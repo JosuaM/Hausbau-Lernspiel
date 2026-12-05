@@ -181,7 +181,8 @@
 
   Varianten.vorlage({
     id: 'v1',
-    name: 'Vorlage 1',
+    name: 'Randflächen',
+    info: 'Frage oben, Auswahl und Infotafel als helle Flächen bis an den Bildrand.',
     fest: { bau: 'aufbau', sx: 'zeichnung', k: 0, focus: false, glanz: false },
     // Ohne Auswahl (und auf der Vorschau) steht das Haus in der Bildmitte. Mit Auswahl rückt es neben der Infotafel ein Stück
     // nach rechts: um RUECKT mal die Breite der Tafel, damit es auf jedem Bildformat gleich zur Tafel steht.

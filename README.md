@@ -135,11 +135,15 @@ Im Entwicklermenü (Taste E) wählt man eine **Vorlage**; die Wahl wird im Brows
 - **Vorschau in Vorlage 1 und 2:** unten nur „Zurück“ (links) und „Flut starten“ (Mitte). Von jedem Bauteil führt ein Strich zu einer kleinen
   Box links oder rechts mit der gewählten Variante; Box oder Bauteil antippen = neu wählen. Gemeinsame Logik in `spiel3/marken.js`
   (Lage je Bauteil: `LAGE`), die sichtbaren Punkte liefert `partSamples` in `haus3d.js`, Aussehen je Vorlage in deren CSS.
-- **Vorlage 5** (`spiel3/vorlage5.js`, `vorlage5.css`, `vorlage5-bilder.js`): Stand nach der Teambesprechung. Weißes Glas, große einzelne Knöpfe
-  unten, eigene Auswahlfarbe ohne Strich, „Zurück“ klein und rund, „Weiter“ grau bis zur Auswahl, eine Infotafel mit „Mehr Infos“, „Flut starten“
-  wird einmal angetippt. Offene Punkte sind im Entwicklermenü umschaltbar (Liste `WAHL` in `vorlage5.js`): Infos rechts oder links, durchgehend
-  (erst bei Auswahl oder immer) oder schwebend, Haus zum Text gedreht, Schritt-Text über der Leiste, Stepper, Zurück-Knopf, Auswahlfarbe,
-  Zeichen hinter der Zahl.
+- **Seitliche Infoleiste** (Vorlage 5, `spiel3/vorlage5.*`): erster Stand nach der Teambesprechung. Weißes Glas, große einzelne Knöpfe unten,
+  Markierungsfarbe ohne Strich, eine Infotafel mit „Mehr Infos“, „Flut starten“ wird einmal angetippt (mit kurzer Wasseranimation).
+- **Runde Pfeile und farbige Symbole** (Vorlage 6, `spiel3/vorlage6.*`): aktueller Stand, wird in Version 5 benutzt. Wie 5, aber „Zurück“ und
+  „Weiter“ sind nur Kreise mit Wort darunter, angetippte Symbole werden farbig (`FARBE` in `varianten.js`), keine Wasseranimation.
+  Oben in der Mitte ein schlichter Stepper aus fünf Strichen: frühere Schritte sind antippbar, nach vorne geht es nur über „Weiter“.
+  Offene Punkte sind im Entwicklermenü umschaltbar (Liste `WAHL` in `vorlage6.js`).
+- Namen der Vorlagen im Menü: Freier Baukasten (früher „Original“), Randflächen (1), Schwebende Kästen (2), Einzelne Glasknöpfe (3),
+  Zwei Infofenster (4), Seitliche Infoleiste (5), Runde Pfeile und farbige Symbole (6). Dateinamen und Kennungen (`v1` …) bleiben.
+- **Entwicklermenü** (`spiel3/devmenu.js`, `devmenu.css`): Fenster in der Mitte mit einklappbaren Abschnitten, Dropdowns und Schaltern.
 - Eine weitere Vorlage ist eine eigene Datei, die sich mit `Varianten.vorlage({ id, name, fest, aim, buildPage, housePage })` anmeldet und in
   `josua.html` vor `josua.js` geladen wird.
 
@@ -169,3 +173,19 @@ Beim Einsturz kippen erst die Wandreste nach außen, dann fällt das Dach (gilt 
 der Pegelstab in der 3D-Welt entfällt.
 Steht das Wasser im Haus, sagt eine eigene Karte das mit Hausschnitt. Stürzt das Haus ganz ein, kommt nur noch diese eine Karte,
 danach geht es direkt ins Ergebnis.
+
+## Version 5, alles zusammen (`spiel5/`)
+
+Startseite › „Version 5 · Gesamt“. Die drei Teile des Teams hintereinander, **auf einer Seite**
+(`spiel3/josua.html?modus=varianten&ablauf=gesamt&start=einfuehrung`), verbunden in `spiel5/ablauf.js`. Die 3D-Welt wird nur einmal beim Start
+geladen; Hausbau und Flut benutzen dieselbe.
+
+1. **Einführung** (Jeremy): `spiel5/einfuehrung.html`, Kopie von `spiel4/einfuehrung-bangladesch-spielstil.html` (Stand 05.12.). Liegt als Rahmen über der
+   fertig geladenen 3D-Welt. „Haus bauen“ auf Folie 7 blendet sie aus.
+2. **Hausbau** (Josua): immer „Runde Pfeile und farbige Symbole“ (Vorlage 6). Keine Kopie: Änderungen dort wirken auch in Version 5.
+3. **Flut und Ergebnis** (Philipp): `spiel5/flut-teil.js` (aus `spiel4/simulation.js`, `szenen.js`, `ergebnis.js`, Stand 04.12.) mit `simulation.css`
+   und `ergebnis.css`. Übernimmt die 3D-Welt samt gebautem Haus. `spiel5/flut.html` zeigt nur diesen Teil. Nach der Dankeseite lädt die Seite neu
+   und beginnt wieder mit der Einführung.
+
+Änderungen an Einführung oder Flut in `spiel4/` erscheinen **nicht** von selbst in Version 5; sie müssen in die Kopien übernommen werden.
+Das Entwicklermenü (Taste E) springt in alle drei Teile.

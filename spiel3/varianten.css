@@ -94,5 +94,5 @@
 [data-vpos="oben"][data-vstil="rand"] .vinfo .xsbox .xs-pic svg { max-height: 5.4rem; }
 [data-vpos="unten"][data-vstil="rand"] .vinfo { max-height: calc(100% - var(--top) - 16.5rem); }
 
-/* Bei Auswahl rechts weicht das Entwicklermenü nach links aus */
-[data-vpos="rechts"] body.is-var #devmenu { right: auto; left: 1.6rem; }
+/* Farben der Icons: normalerweise aus (siehe FARBE in varianten.js) */
+.vk { opacity: 0; transition: opacity .25s ease; }

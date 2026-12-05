@@ -182,7 +182,8 @@
 
   Varianten.vorlage({
     id: 'v2',
-    name: 'Vorlage 2',
+    name: 'Schwebende Kästen',
+    info: 'Wie Randflächen, aber als freistehende Kästen mit Abstand zum Rand.',
     fest: { bau: 'aufbau', sx: 'zeichnung', k: 0, focus: false, glanz: false },
     // Ohne Auswahl (und auf der Vorschau) steht das Haus in der Bildmitte. Mit Auswahl rückt es neben der Infotafel ein Stück
     // nach rechts: um RUECKT mal die Breite der Tafel, damit es auf jedem Bildformat gleich zur Tafel steht.

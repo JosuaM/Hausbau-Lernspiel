@@ -1,0 +1,45 @@
+/* Entwicklermenü (devmenu.js): helles Fenster in der Mitte. Alle Maße in em, damit es auf jeder Seite gleich groß ist. */
+#devmenu { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 2vh 2vw; pointer-events: auto; background: rgba(8, 12, 18, .35); font: 400 clamp(14px, 1.05vw, 24px)/1.4 Inter, "Segoe UI", system-ui, sans-serif; color: #151c24; text-align: left; letter-spacing: 0; text-transform: none; text-shadow: none; user-select: none; -webkit-user-select: none; }
+#devmenu[hidden], #devmenu [hidden] { display: none !important; }
+#devmenu * { box-sizing: border-box; margin: 0; padding: 0; }
+#devmenu .dm-karte { width: min(52em, 100%); max-height: 94vh; display: flex; flex-direction: column; overflow: hidden; border-radius: 1.2em; background: #f4f5f7; box-shadow: 0 1.6em 4em rgba(0, 0, 0, .4); }
+#devmenu .dm-kopf { display: flex; align-items: center; gap: .7em; padding: 1em 1.2em; background: #fff; border-bottom: 1px solid #e1e4e8; }
+#devmenu .dm-kopf > div { flex: 1; display: flex; flex-direction: column; }
+#devmenu .dm-kopf b { font-size: 1.35em; font-weight: 700; }
+#devmenu .dm-kopf span { font-size: .82em; color: #66707b; }
+#devmenu .dm-mitte { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: .6em; padding: .9em 1.2em; }
+#devmenu .dm-gruppe { flex: none; border-radius: .8em; background: #fff; border: 1px solid #e1e4e8; }
+#devmenu summary { list-style: none; display: flex; align-items: center; gap: 1em; padding: .8em 1em; cursor: pointer; }
+#devmenu summary::-webkit-details-marker { display: none; }
+#devmenu summary > span { flex: 1; display: flex; flex-direction: column; }
+#devmenu summary b { font-size: 1.05em; font-weight: 700; }
+#devmenu summary small { font-size: .8em; color: #66707b; }
+#devmenu summary::after { content: ""; width: .55em; height: .55em; border: solid #66707b; border-width: 0 .15em .15em 0; transform: rotate(45deg); transition: transform .2s; }
+#devmenu details[open] > summary::after { transform: rotate(225deg); }
+#devmenu .dm-punkt { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 1em; align-items: center; padding: .75em 1em; border-top: 1px solid #edeff2; }
+#devmenu .dm-art-seiten, #devmenu .dm-art-hinweis { grid-template-columns: minmax(0, 1fr); }
+#devmenu .dm-name { display: flex; flex-direction: column; gap: .1em; }
+#devmenu .dm-name strong { font-size: .95em; font-weight: 650; }
+#devmenu .dm-name small { font-size: .78em; line-height: 1.35; color: #66707b; }
+#devmenu .dm-wahl { min-width: 0; display: flex; flex-direction: column; gap: .5em; }
+#devmenu .dm-reihe { display: flex; align-items: center; gap: .8em; }
+#devmenu .dm-reihenname { flex: none; width: 8.5em; font-size: .82em; font-weight: 600; color: #66707b; }
+#devmenu .dm-seg { display: flex; flex-wrap: wrap; gap: .35em; }
+#devmenu .dm-knopf { display: inline-flex; align-items: center; justify-content: center; gap: .45em; min-height: 2.4em; padding: 0 .85em; border-radius: .6em; border: 1px solid #d5d9de; background: #fff; color: inherit; font: inherit; font-size: .86em; font-weight: 550; text-decoration: none; cursor: pointer; }
+#devmenu .dm-knopf:hover { background: #eef0f3; }
+#devmenu .dm-knopf.is-on { background: #2b333d; border-color: #2b333d; color: #fff; }
+#devmenu .dm-zu { width: 2.4em; padding: 0; }
+#devmenu .dm-liste { width: 100%; min-height: 2.6em; padding: 0 .7em; border-radius: .6em; border: 1px solid #d5d9de; background: #fff; color: inherit; font: inherit; font-size: .9em; cursor: pointer; }
+#devmenu .dm-schalter { align-self: flex-start; display: inline-flex; align-items: center; gap: .6em; min-height: 2.4em; border: 0; background: none; color: inherit; font: inherit; font-size: .9em; font-weight: 600; cursor: pointer; }
+#devmenu .dm-schalter i { position: relative; width: 2.9em; height: 1.6em; border-radius: 1em; background: #c7ccd3; transition: background .2s; }
+#devmenu .dm-schalter i::after { content: ""; position: absolute; left: .18em; top: .18em; width: 1.24em; height: 1.24em; border-radius: 50%; background: #fff; box-shadow: 0 .1em .3em rgba(0, 0, 0, .3); transition: left .2s; }
+#devmenu .dm-schalter.is-on i { background: #3f8a5a; }
+#devmenu .dm-schalter.is-on i::after { left: 1.48em; }
+#devmenu .dm-farbe i { width: 1.1em; height: 1.1em; border-radius: 50%; box-shadow: 0 0 0 .12em #fff, 0 0 0 .18em rgba(0, 0, 0, .2); }
+#devmenu .dm-farbe input { width: 1.4em; height: 1.4em; border: 0; background: none; cursor: pointer; }
+#devmenu .dm-regler { display: flex; align-items: center; gap: .8em; }
+#devmenu .dm-regler input { flex: 1; accent-color: #2b333d; }
+#devmenu .dm-regler b { min-width: 4em; text-align: right; font-size: .86em; font-variant-numeric: tabular-nums; }
+#devmenu .dm-hinweis { font-size: .84em; line-height: 1.45; color: #46505b; }
+#devmenu .dm-fuss { display: flex; justify-content: space-between; gap: .8em; padding: .85em 1.2em; background: #fff; border-top: 1px solid #e1e4e8; }
+@media (max-width: 700px) { #devmenu .dm-punkt { grid-template-columns: minmax(0, 1fr); gap: .4em; } }

@@ -225,7 +225,8 @@
 
   Varianten.vorlage({
     id: 'v4',
-    name: 'Vorlage 4',
+    name: 'Zwei Infofenster',
+    info: 'Text links, Zeichnung rechts, Tipp-Knopf. „Flut starten“ wird gedrückt gehalten.',
     fest: { bau: 'aufbau', sx: 'zeichnung', k: 0, focus: false, glanz: false },
     groessen: true,   // im Entwicklermenü: Größe der Knöpfe unten
     // Die Fenster stehen links und rechts, das Haus bleibt in der Mitte

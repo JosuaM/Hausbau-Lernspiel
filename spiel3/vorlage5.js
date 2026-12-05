@@ -11,18 +11,20 @@
   const DREHUNG = .45;                           // so weit dreht sich das Haus zur Tafel (Kamerawinkel)
   const pause = ms => new Promise(r => setTimeout(r, ms));
 
-  // Die offenen Punkte zum Ausprobieren und Testen. Der erste Eintrag je Zeile ist der Standard.
+  // Die offenen Punkte zum Ausprobieren und Testen. „standard“ gilt, solange im Entwicklermenü nichts anderes gewählt ist.
+  // gruppe = Abschnitt im Entwicklermenü; art: 'schalter' (an/aus), 'knoepfe', 'liste' (Dropdown) oder 'farbe'
+  const AN_AUS = [['an', 'An'], ['aus', 'Aus']];
   const WAHL = [
-    { key: 'seite', titel: 'Infos: Seite', optionen: [['rechts', 'Rechts'], ['links', 'Links']] },
-    { key: 'form', titel: 'Infos: Form', optionen: [['durch', 'Durchgehend'], ['immer', 'Durchgehend, immer da'], ['schwebend', 'Schwebend']] },
-    { key: 'drehung', titel: 'Haus zum Text gedreht', optionen: [['an', 'An'], ['aus', 'Aus']] },
-    { key: 'frage', titel: 'Schritt-Text über der Leiste', optionen: [['bleibt', 'Bleibt'], ['weg', 'Verschwindet nach Auswahl']] },
-    { key: 'stepper', titel: 'Stepper', optionen: [['aus', 'Aus'], ['an', 'An']] },
-    { key: 'zurueck', titel: 'Zurück-Knopf', optionen: [['rund', 'Klein und rund'], ['gross', 'Groß']] },
-    { key: 'farbe', titel: 'Auswahlfarbe', optionen: [['blau', 'Blau'], ['petrol', 'Petrol'], ['gruen', 'Grün'], ['grau', 'Dunkelgrau']] },
-    { key: 'zeichen', titel: 'Zeichen hinter der Zahl', optionen: [['farbig', 'Wie bisher'], ['grau', 'Grau'], ['aus', 'Aus']] },
+    { key: 'seite', gruppe: 'info', art: 'knoepfe', titel: 'Seite', hilfe: 'Auf welcher Seite die Infotafel steht.', standard: 'rechts', optionen: [['links', 'Links'], ['rechts', 'Rechts']] },
+    { key: 'form', gruppe: 'info', art: 'liste', titel: 'Form', hilfe: 'Wie die Infotafel im Bild liegt und wann sie erscheint.', standard: 'durch', optionen: [['durch', 'Von oben bis unten, erst nach der Auswahl'], ['immer', 'Von oben bis unten, immer sichtbar'], ['schwebend', 'Schwebender Kasten, erst nach der Auswahl']] },
+    { key: 'drehung', gruppe: 'info', art: 'schalter', titel: 'Haus zum Text drehen', hilfe: 'Das Haus wendet sich der Infotafel zu.', standard: 'an', optionen: AN_AUS },
+    { key: 'frage', gruppe: 'bedienung', art: 'liste', titel: 'Aufgabe über den Knöpfen', hilfe: 'Die Zeile wie „Wähle dein Fundament“.', standard: 'bleibt', optionen: [['bleibt', 'Immer sichtbar'], ['weg', 'Verschwindet nach der Auswahl']] },
+    { key: 'stepper', gruppe: 'bedienung', art: 'schalter', titel: 'Stepper oben', hilfe: 'Zeigt Fundament, Wand, Dach, Besonderheit, Vorschau und wo man gerade ist.', standard: 'aus', optionen: AN_AUS },
+    { key: 'zurueck', gruppe: 'bedienung', art: 'knoepfe', titel: 'Zurück-Knopf', hilfe: 'Kleiner Kreis oder so groß wie „Weiter“.', standard: 'rund', optionen: [['rund', 'Klein und rund'], ['gross', 'Groß']] },
+    { key: 'farbe', gruppe: 'farben', art: 'farbe', titel: 'Markierung des angetippten Knopfs', hilfe: 'Farbe von Rahmen und Hintergrund der gewählten Variante.', standard: '#2f6fde', optionen: [['#2f6fde', 'Blau'], ['#1f7a8c', 'Petrol'], ['#3f8a5a', 'Grün'], ['#4b535d', 'Dunkelgrau (gefüllt)']] },
+    { key: 'zeichen', gruppe: 'farben', art: 'liste', titel: 'Zeichen im Kreis hinter der Zahl', hilfe: 'Geldscheine bei Kosten, Haus bei Verbreitung.', standard: 'farbig', optionen: [['farbig', 'Farbig (Geld in Grün)'], ['grau', 'Zartes Grau'], ['aus', 'Ausgeblendet']] },
   ];
-  const wahl = key => document.documentElement.getAttribute(`data-w-${key}`) || WAHL.find(w => w.key === key).optionen[0][0];
+  const wahl = key => document.documentElement.getAttribute(`data-w-${key}`) || WAHL.find(w => w.key === key).standard;
 
   // Element erscheint „sekunden“ nach dem Einfügen
   const dann = (node, sekunden) => { node.classList.add('v5-auf'); node.style.setProperty('--d', `${sekunden}s`); return node; };
@@ -228,7 +230,8 @@
 
   Varianten.vorlage({
     id: 'v5',
-    name: 'Vorlage 5',
+    name: 'Seitliche Infoleiste',
+    info: 'Erster Stand nach der Teambesprechung: weißes Glas, eine Infoleiste an der Seite, große Felder für Zurück und Weiter.',
     fest: { bau: 'aufbau', sx: 'zeichnung', k: 0, focus: false, glanz: false },
     groessen: true,   // im Entwicklermenü: Größe der Knöpfe unten
     wahl: WAHL,

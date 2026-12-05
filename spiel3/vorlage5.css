@@ -12,7 +12,7 @@ html[data-vorlage="v5"] {
   --v5-rand: .9rem;         /* Abstand zum Bildrand */
   --v5-luft: .6rem;         /* Abstand zwischen den Knöpfen */
   --v5-ecke: 1.1rem;
-  --v5-wahl: #2f6fde;       /* Farbe der Auswahl */
+  --v5-wahl: var(--markierung, #2f6fde);   /* Farbe des angetippten Knopfs (Entwicklermenü) */
   /* weißes Glas */
   --v5-hell: linear-gradient(125deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 42%), linear-gradient(165deg, rgba(255, 255, 255, .84), rgba(250, 251, 252, .76));
   --v5-hell-kante: rgba(255, 255, 255, .9);
@@ -25,9 +25,6 @@ html[data-vorlage="v5"] {
 html[data-vorlage="v5"][data-knopf="mittel"] { --v5-leiste: 7.8rem; --v5-breite: 70rem; --v5-nav: 10.5rem; --v5-symbol: 3.05rem; --v5-schrift: .9rem; --v5-kreis: 2.6rem; --v5-flut: 17rem; --v5-ecke: .95rem; }
 html[data-vorlage="v5"][data-knopf="klein"] { --v5-zur: 4.2rem; --v5-leiste: 6.3rem; --v5-breite: 55rem; --v5-nav: 8.4rem; --v5-symbol: 2.35rem; --v5-schrift: .8rem; --v5-kreis: 2.1rem; --v5-flut: 14rem; --v5-ecke: .8rem; --v5-luft: .5rem; }
 html[data-vorlage="v5"][data-w-zurueck="gross"] { --v5-zur: var(--v5-nav); }
-html[data-vorlage="v5"][data-w-farbe="petrol"] { --v5-wahl: #1f7a8c; }
-html[data-vorlage="v5"][data-w-farbe="gruen"] { --v5-wahl: #3f8a5a; }
-html[data-vorlage="v5"][data-w-farbe="grau"] { --v5-wahl: #4b535d; }
 html[data-vorlage="v5"] .progress { display: none; }
 
 /* Die Flächen bleiben beim Seitenwechsel stehen, nur ihr Inhalt blendet um */
@@ -45,8 +42,8 @@ html[data-vorlage="v5"] .progress { display: none; }
 .v5-icon svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .v5-icon svg .f { fill: currentColor; fill-opacity: .18; }
 .v5-feld.is-on .v5-icon { color: var(--v5-wahl); transform: translateY(-.12rem); }
-html[data-w-farbe="grau"] .v5-feld.is-on { color: #fff; background: var(--v5-wahl); text-shadow: none; }
-html[data-w-farbe="grau"] .v5-feld.is-on .v5-icon { color: #fff; }
+html[data-w-farbe="#4b535d"] .v5-feld.is-on { color: #fff; background: var(--v5-wahl); text-shadow: none; }
+html[data-w-farbe="#4b535d"] .v5-feld.is-on .v5-icon { color: #fff; }
 .v5-feld strong { font-size: var(--v5-schrift); line-height: 1.2; font-weight: 640; }
 
 /* Zurück und Weiter */

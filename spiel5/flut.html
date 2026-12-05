@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Version 5 · Flut und Ergebnis</title>
+<link rel="stylesheet" href="simulation.css?v=19">
+<link rel="stylesheet" href="ergebnis.css?v=8">
+<link rel="stylesheet" href="../spiel3/devmenu.css?v=1">
+</head>
+<body>
+<!-- Version 5, Teil 3: Kopie von spiel4/simulation.* (Philipp, Stand 04.12.). Das Haus kommt aus dem Hausbau (?antw=…); am Ende beginnt wieder die Einführung. -->
+<div id="backdrop"></div>
+<div id="white"></div>
+<div id="stages"></div>
+<div id="veil" class="is-on"><span>Lädt …</span></div>
+<main id="ui"></main>
+<script>
+  window.addEventListener('error', function (e) {
+    var box = document.getElementById('err');
+    if (!box) {
+      box = document.createElement('pre');
+      box.id = 'err';
+      box.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:99;margin:0;padding:12px;border-radius:6px;background:#7f1d1d;color:#fff;font:13px/1.4 ui-monospace,monospace;white-space:pre-wrap';
+      document.body.appendChild(box);
+    }
+    box.textContent += 'Fehler: ' + e.message + '\n  in ' + (e.filename || '?').split('/').pop() + ' Zeile ' + e.lineno + ':' + e.colno + '\n';
+  });
+</script>
+<script src="../spiel2/vendor/three.min.js"></script>
+<script src="../spiel2/vendor/texturen.js"></script>
+<script src="../spiel3/haus3d.js?v=19"></script>
+<script src="../spiel3/flut.js?v=7"></script>
+<script src="../spiel2/schaden.js?v=hint1"></script>
+<script src="../spiel2/daten.js?v=presets1"></script>
+<script src="../spiel3/inhalt.js?v=7"></script>
+<script src="../spiel3/devmenu.js?v=1"></script>
+<script src="flut-teil.js?v=1"></script>
+<script>FlutTeil();</script>
+<script>DevMenu({ gruppen: [{ id: 'seiten', titel: 'Zu einer Seite springen', offen: true, punkte: [{ art: 'seiten',
+  reihen: [{ name: 'Flut und Ergebnis', knoepfe: [['sim', 'Simulation'], ['score', 'Punkte'], ['t0', 'Rundgang'], ['ergebnis', 'Dankeseite']] }],
+  wert: () => (window.HAUS_DEBUG ? HAUS_DEBUG.state.page : ''), setze: s => HAUS_DEBUG.go(s, { sub: 0, run: HAUS_DEBUG.state.run + 1 }) }] }] });</script>
+</body>
+</html>

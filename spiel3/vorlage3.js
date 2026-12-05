@@ -154,7 +154,8 @@
 
   Varianten.vorlage({
     id: 'v3',
-    name: 'Vorlage 3',
+    name: 'Einzelne Glasknöpfe',
+    info: 'Jede Auswahl ist ein eigener Knopf aus Glas, die Frage oben entfällt.',
     fest: { bau: 'aufbau', sx: 'zeichnung', k: 0, focus: false, glanz: false },
     groessen: true,   // im Entwicklermenü: Größe der Knöpfe unten
     // Ohne Auswahl (und auf der Vorschau) steht das Haus in der Bildmitte. Mit Auswahl rückt es neben der Infotafel ein Stück

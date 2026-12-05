@@ -32,7 +32,7 @@
   .split.is-disabled { opacity: .45; }
   .split.is-disabled > * { cursor: not-allowed; pointer-events: none; }
   .split.is-disabled > *:hover { background: var(--btn); }
-  .switch { display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); margin: 14px 0 6px; }
+  .switch { display: grid; grid-template-columns: repeat(5, 1fr); border: 1px solid var(--line); margin: 14px 0 6px; }
   .switch button { border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 600; padding: 10px 6px; font-size: .8rem; cursor: pointer; }
   .switch button + button { border-left: 1px solid var(--line); }
   .switch button.is-on { background: var(--fg); color: var(--panel); }
@@ -51,6 +51,7 @@
     <button type="button" role="tab" data-version="2">Version 2 · Neue Optik</button>
     <button type="button" role="tab" data-version="3">Version 3 · Varianten</button>
     <button type="button" role="tab" data-version="4">Version 4 · Einführung</button>
+    <button type="button" role="tab" data-version="5">Version 5 · Gesamt</button>
   </div>
   <p class="sub" id="version-note"></p>
 
@@ -107,6 +108,16 @@
     </div>
   </div>
 
+  <!-- Version 5: die drei Teile des Teams hintereinander (spiel5/ablauf.js) -->
+  <div class="option group" id="opt-v5" hidden>
+    <div class="group-head"><strong>Alles zusammen</strong><span>Einführung (Jeremy), Hausbau (Josua), Flut und Ergebnis (Philipp). Ein Bildschirm, per Touch.</span></div>
+    <div class="split">
+      <a class="main" href="spiel3/josua.html?modus=varianten&amp;ablauf=gesamt&amp;start=einfuehrung"><strong>Von vorn starten</strong><span>Ganzer Durchlauf, beginnt mit der Einführung</span></a>
+      <button class="side" type="button" title="In extra Fenster öffnen" aria-label="Version 5 in extra Fenster öffnen" data-pop="spiel3/josua.html?modus=varianten&amp;ablauf=gesamt&amp;start=einfuehrung" data-name="hausbau-v5"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8 3H3v14h14v-5M11 3h6v6M17 3l-8 8"/></svg></button>
+    </div>
+    <p class="sublinks">Direkt zu: <a href="spiel3/josua.html?modus=varianten&amp;ablauf=gesamt">Hausbau</a> · <a href="spiel5/flut.html?antw=1,3,0,0">Flut und Ergebnis</a> · Entwicklermenü: Taste E</p>
+  </div>
+
   <div class="option group" id="opt-duo">
     <div class="group-head"><strong>Zwei Bildschirme</strong><span>Oben anzeigen, unten bedienen. Die Fenster sind miteinander verbunden.</span></div>
     <div class="split">
@@ -151,7 +162,7 @@
 
   // Version 1 (Original) oder Version 2 (neue Optik, nur zwei Bildschirme)
   var version = 1;
-  try { var sv = localStorage.getItem('hausbau-version'); version = sv === '4' ? 4 : sv === '3' ? 3 : sv === '2' ? 2 : 1; } catch (e) { /* ohne localStorage */ }
+  try { var sv = localStorage.getItem('hausbau-version'); version = sv === '5' ? 5 : sv === '4' ? 4 : sv === '3' ? 3 : sv === '2' ? 2 : 1; } catch (e) { /* ohne localStorage */ }
   function zweiUrl(role) { return (version === 2 ? 'spiel2/zwei.html' : 'spiel/zwei.html') + '?rolle=' + role; }
 
   function pop(url, name, i) {
@@ -177,15 +188,15 @@
   $('testing').onclick = function (e) { if (version === 2 && running) { e.preventDefault(); both(); } };
 
   function applyVersion() {
-    var v2 = version === 2, v3 = version === 3, v4 = version === 4;
-    $('opt-v3').hidden = !v3; $('opt-v4').hidden = !v4; $('opt-duo').hidden = v3 || v4; $('opt-test').hidden = v3 || v4;
+    var v2 = version === 2, v3 = version === 3, v4 = version === 4, v5 = version === 5;
+    $('opt-v3').hidden = !v3; $('opt-v4').hidden = !v4; $('opt-v5').hidden = !v5; $('opt-duo').hidden = v3 || v4 || v5; $('opt-test').hidden = v3 || v4 || v5;
     Array.prototype.forEach.call(document.querySelectorAll('.switch button'), function (b) { b.classList.toggle('is-on', Number(b.dataset.version) === version); });
-    $('opt-single').hidden = v2 || v3 || v4;
+    $('opt-single').hidden = v2 || v3 || v4 || v5;
     $('a-oben').href = zweiUrl('oben'); $('a-unten').href = zweiUrl('unten');
     $('both-title').textContent = v2 ? 'Starten' : 'Beide in extra Fenstern öffnen';
     $('both-sub').textContent = v2 ? 'Oben in diesem Fenster, unten als extra Fenster zum Verschieben' : 'Oben und unten zusammen, auf einem Rechner';
     $('testing').href = v2 ? '#' : 'spiel/spiel.html';
-    $('version-note').textContent = v4 ? 'Einführung als Click-Dummy nach dem Figma-Flow, dazu die Flut-Simulation.' : v3 ? 'Varianten zum Vergleichen. Die Vorlage ist Version 2.' : v2 ? 'Neue Optik mit 3D-Haus. Vorerst nur mit zwei Bildschirmen.' : 'Ursprüngliche Fassung.';
+    $('version-note').textContent = v5 ? 'Der aktuelle Gesamtstand des Teams.' : v4 ? 'Einführung als Click-Dummy nach dem Figma-Flow, dazu die Flut-Simulation.' : v3 ? 'Varianten zum Vergleichen. Die Vorlage ist Version 2.' : v2 ? 'Neue Optik mit 3D-Haus. Vorerst nur mit zwei Bildschirmen.' : 'Ursprüngliche Fassung.';
   }
   Array.prototype.forEach.call(document.querySelectorAll('.switch button'), function (b) {
     b.onclick = function () { version = Number(b.dataset.version); try { localStorage.setItem('hausbau-version', String(version)); } catch (e) { /* egal */ } applyVersion(); };

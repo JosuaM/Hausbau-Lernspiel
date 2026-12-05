@@ -173,7 +173,7 @@ async function ensureStage(ground) {
 const pickPages = /^(haus|ergebnis|t\d)$/;
 function attachPick(c) {
   let down = null; const fingers = new Map(); let pinch0 = 0;
-  const kindAt = (x, y) => (pickPages.test(state.page) && (state.page === 'haus' || whiteNow) ? stage.pick(x, y) : null);
+  const kindAt = (x, y) => (!(window.Ablauf && Ablauf.imFlutTeil) && pickPages.test(state.page) && (state.page === 'haus' || whiteNow) ? stage.pick(x, y) : null);
   c.addEventListener('pointerdown', e => {
     fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (fingers.size === 2) { const [a, b] = [...fingers.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); down = null; return; }
@@ -292,6 +292,16 @@ async function enterResult(token) {
   s.setExplode(true);
   if (page === 'ergebnis') { s.setPartFx({ focus: null, hint: true }); s.focus('xo'); }
   else { const k = KINDS[Number(page[1])]; s.setPartFx({ focus: k, hint: false }); s.focus(`xo_${k}`); }
+}
+
+// Version 5: Der Hausbau räumt auf und gibt seine fertige 3D-Welt an die Flut weiter
+function uebergibBuehne() {
+  swapToken++; pageToken++; clearInterval(startTimer);
+  if (view && view.dispose) view.dispose();
+  view = null; ui.replaceChildren();
+  const striche = $('.progress'); if (striche) striche.remove();
+  stage.setSleep(false); stage.setPartFx({ focus: null, hint: false, hover: null }); stage.setShift(0); stage.setFlood(false, false); floodOn = false;
+  return { stage, canvas: stageCanvas };
 }
 
 /* ---------- Seitenwechsel ---------- */
@@ -657,7 +667,9 @@ function navActions(s, i) {
     goNext() { if (s.fromHaus) go('haus', { fromHaus: false }); else go(i === STEPS.length - 1 ? 'haus' : `b${i + 1}`); },
     goBack() {
       if (s.fromHaus) go('haus', { fromHaus: false });
-      else if (Varianten.on && i === 0) location.href = '../index.html';
+      else if (Varianten.on && i === 0) {
+        if (window.Ablauf && Ablauf.on) Ablauf.zeigeEinfuehrung(7); else location.href = '../index.html';
+      }
       else go(i === 0 ? 'real' : `b${i - 1}`);
     },
   };
@@ -909,49 +921,36 @@ var devSync = () => {};   // „var“: show() ruft es auf, das Menü ersetzt es
   const KEY = 'hausbau.dev.josua';
   const DEFAULTS = { bau: 'aufbau', sx: 'zeichnung', rim: '#ffffff', k: 0, focus: false, fk: 1, akzent: '#4b535d', ...Varianten.DEFAULTS };
   const AKZENTE = [['#4b535d', 'Grau'], ['#b5622e', 'Orange'], ['#2f6fde', 'Blau'], ['#3f8a5a', 'Grün'], ['#1f7a8c', 'Petrol']];
+  const ABLAUF = window.Ablauf && Ablauf.on;      // Version 5: alle drei Teile hintereinander, Hausbau immer mit der Vorlage v6
   const cfg = { ...DEFAULTS };
   try { Object.assign(cfg, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* ohne Speicher: Standardwerte */ }
   const root = document.documentElement;
   const rgb = hex => { const m = /^#?([0-9a-f]{6})$/i.exec(hex); const n = parseInt(m ? m[1] : 'ffffff', 16); return `${n >> 16} ${(n >> 8) & 255} ${n & 255}`; };
-  let box = null;
+  const vorlage = () => (Varianten.on ? Varianten.get(ABLAUF ? 'v6' : cfg.vorlage) : null);
+  const fest = () => !!(vorlage() && vorlage().fest);
+  const wahlen = () => (vorlage() && vorlage().wahl) || [];
 
-  function sync() {
-    if (!box) return;
-    const on = (sel, test) => box.querySelectorAll(sel).forEach(b => b.classList.toggle('is-on', test(b.dataset)));
-    on('[data-goto]', d => d.goto === state.page);
-    box.classList.toggle('is-fest', !!(Varianten.on && Varianten.get(cfg.vorlage).fest));
-    on('[data-vorlage]', d => d.vorlage === Varianten.get(cfg.vorlage).id);
-    box.classList.toggle('has-groessen', !!(Varianten.on && Varianten.get(cfg.vorlage).groessen));
-    box.querySelectorAll('.dv-wahl').forEach(n => { n.hidden = n.dataset.fuer !== Varianten.get(cfg.vorlage).id; });
-    on('[data-wkey]', d => d.wert === wahlWert(d.wkey, d.standard));
-    on('[data-knopf]', d => d.knopf === cfg.knopf);
-    on('[data-glanz]', d => (d.glanz === 'an') === cfg.glanz);
-    on('[data-vpos]', d => d.vpos === cfg.vpos);
-    on('[data-vstil]', d => d.vstil === cfg.vstil);
-    on('[data-bau]', d => d.bau === cfg.bau);
-    on('[data-sx]', d => d.sx === cfg.sx);
-    on('[data-rim]', d => (d.rim === 'aus' ? cfg.k === 0 : cfg.k > 0 && d.rim === cfg.rim.toLowerCase()));
-    on('[data-focus]', d => (d.focus === 'an') === cfg.focus);
-    on('[data-akzent]', d => d.akzent === cfg.akzent.toLowerCase());
-    $('input[data-akzentfarbe]', box).value = cfg.akzent;
-    $('input[data-rimfarbe]', box).value = cfg.rim;
-    $('input[data-k]', box).value = Math.round(cfg.k * 100);
-    $('.dv-pct', box).textContent = `${Math.round(cfg.k * 100)} %`;
-    $('input[data-fk]', box).value = Math.round(cfg.fk * 100);
-    $('.dv-fpct', box).textContent = `${Math.round(cfg.fk * 100)} %`;
+  // Schalter einer Vorlage („wahl“): gemerkt in cfg.wahl, sichtbar als data-w-… am <html>
+  function wahlWert(w) {
+    const v = cfg.wahl && cfg.wahl[w.key];
+    return v && (w.optionen.some(o => o[0] === v) || (w.art === 'farbe' && /^#[0-9a-f]{6}$/i.test(v))) ? v : w.standard;
   }
-  // Schalter einer festen Vorlage („wahl“): gemerkt in cfg.wahl, sichtbar als data-w-… am <html>
-  function wahlWert(key, standard) { return (cfg.wahl && cfg.wahl[key]) || standard; }
-  function setzeWahl(v) {
+  const wahlStand = () => [...root.attributes].filter(a => a.name.startsWith('data-w-')).map(a => [a.name, a.value]);
+  function setzeWahl() {
     wahlStand().forEach(([name]) => root.removeAttribute(name));
-    ((v && v.wahl) || []).forEach(w => root.setAttribute(`data-w-${w.key}`, wahlWert(w.key, w.optionen[0][0])));
+    root.style.removeProperty('--markierung');
+    wahlen().forEach(w => {
+      root.setAttribute(`data-w-${w.key}`, wahlWert(w));
+      if (w.art === 'farbe') root.style.setProperty('--markierung', wahlWert(w));
+    });
   }
-  function wahlStand() { return [...root.attributes].filter(a => a.name.startsWith('data-w-')).map(a => [a.name, a.value]); }
+
   function apply() {
-    const v = Varianten.on ? Varianten.get(cfg.vorlage) : null;
+    if (ABLAUF && Ablauf.imFlutTeil) return;      // der Flut gehört das Bild, der Hausbau fasst es nicht mehr an
+    const v = vorlage();
     const eff = { ...cfg, ...(v && v.fest) };     // eine feste Vorlage überstimmt die eigenen Einstellungen, ohne sie zu ändern
     const before = { ...root.dataset }, wahlVorher = String(wahlStand());
-    setzeWahl(v);
+    setzeWahl();
     root.dataset.vorlage = v ? v.id : '';
     root.dataset.vpos = v && v.fest ? '' : cfg.vpos;
     root.dataset.vstil = v && v.fest ? '' : cfg.vstil;
@@ -960,12 +959,12 @@ var devSync = () => {};   // „var“: show() ruft es auf, das Menü ersetzt es
     root.dataset.bau = eff.bau;   // 'aufbau' oder 'wolke'
     root.dataset.schnitt = eff.sx === '3d' ? '3d' : 'zeichnung';
     root.dataset.focus = eff.focus ? 'an' : 'aus';
-    root.style.setProperty('--accent', cfg.akzent);        // gilt immer, auch bei festen Vorlagen
+    // Vorlagen mit eigener Markierungsfarbe behalten die graue Grundfarbe
+    root.style.setProperty('--accent', wahlen().length ? DEFAULTS.akzent : cfg.akzent);
     root.style.setProperty('--rim-rgb', rgb(eff.rim));
     root.style.setProperty('--rim-k', eff.k);
     root.style.setProperty('--focus-k', eff.fk);
-    try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* egal */ }
-    sync();
+    if (!ABLAUF || cfg.geaendert) { try { localStorage.setItem(KEY, JSON.stringify({ ...cfg, geaendert: undefined })); } catch (e) { /* egal */ } }
     // Andere Vorlage oder andere Querschnitt-Bilder: Seite neu aufbauen; sonst nur das Bild neu ausrichten
     if (before.vorlage !== undefined && (before.vorlage !== root.dataset.vorlage || before.schnitt !== root.dataset.schnitt || wahlVorher !== String(wahlStand()))) redraw();
     // Die Infoboxen der Vorschau stehen passend zu den Knöpfen: bei anderer Größe dort neu aufbauen
@@ -973,83 +972,57 @@ var devSync = () => {};   // „var“: show() ruft es auf, das Menü ersetzt es
     else if (Varianten.on && (before.vpos !== root.dataset.vpos || before.glanz !== root.dataset.glanz)) applyStage();
   }
   function redraw() { if (view) { if (view.dispose) view.dispose(); view = null; show(); } }
-  const seg = (key, list) => `<div class="dv-seg">${list.map(([v, name]) => `<button type="button" data-${key}="${v}">${name}</button>`).join('')}</div>`;
-  function pageSection() {
-    const groups = DEV_PAGES.map(([name, pages]) => [name, pages.filter(([p]) => !Varianten.on || Varianten.PAGES.includes(p))]).filter(([, pages]) => pages.length);
-    return `<section class="dv-pages"><h4>Seiten</h4>${groups.map(([name, pages]) => `<div><span>${name}</span>${seg('goto', pages)}</div>`).join('')}</section>`;
-  }
-  function variantSections() {
-    if (!Varianten.on) return '';
-    return `<section><h4>Vorlage</h4>${seg('vorlage', Varianten.VORLAGEN.map(v => [v.id, v.name]))}</section>
-      <section class="dv-groessen"><h4>Knopfgröße unten</h4>${seg('knopf', Varianten.GROESSEN)}</section>
-      ${Varianten.VORLAGEN.filter(v => v.wahl).map(v => v.wahl.map(w => `<section class="dv-wahl" data-fuer="${v.id}"><h4>${w.titel}</h4><div class="dv-seg">${w.optionen.map(([wert, name]) => `<button type="button" data-wkey="${w.key}" data-wert="${wert}" data-standard="${w.optionen[0][0]}">${name}</button>`).join('')}</div></section>`).join('')).join('')}
-      <section class="dv-frei"><h4>Auswahl: Position</h4>${seg('vpos', Varianten.POSITIONEN)}</section>
-      <section class="dv-frei"><h4>Auswahl: Darstellung</h4>${seg('vstil', Varianten.STILE)}</section>
-      <section class="dv-frei"><h4>Glanz am Haus (Vorschau)</h4>${seg('glanz', [['aus', 'Aus'], ['an', 'An']])}</section>`;
-  }
-  function build() {
-    box = el('aside'); box.id = 'devmenu'; box.hidden = true;
-    box.innerHTML = `<header><b>Entwicklermenü</b><span>E oder Esc, per Touch: Ecke oben rechts halten</span></header>
-      ${pageSection()}
-      ${variantSections()}
-      <section><h4>Akzentfarbe (alle Vorlagen)</h4><div class="dv-seg">${AKZENTE.map(([f, name]) => `<button type="button" data-akzent="${f}"><i class="dv-punkt" style="background:${f}"></i>${name}</button>`).join('')}
-        <label class="dv-col" title="Eigene Farbe"><input type="color" data-akzentfarbe><span>Eigene</span></label></div></section>
-      <section class="dv-frei"><h4>Bau-Animation</h4><div class="dv-seg"><button type="button" data-bau="aufbau">Aufbau</button><button type="button" data-bau="wolke">Wolke</button></div></section>
-      <section class="dv-frei"><h4>Querschnitt-Bilder</h4><div class="dv-seg"><button type="button" data-sx="zeichnung">Zeichnung</button><button type="button" data-sx="3d">3D-Schnitt</button></div></section>
-      <section class="dv-frei"><h4>Randeffekt</h4>
-        <div class="dv-seg"><button type="button" data-rim="aus">Aus</button><button type="button" data-rim="#ffffff">Weiß</button><button type="button" data-rim="#000000">Schwarz</button>
-        <label class="dv-col" title="Eigene Farbe"><input type="color" data-rimfarbe value="#ffffff"><span>Farbe</span></label></div>
-        <div class="dv-row"><span>Stärke</span><input type="range" data-k min="0" max="200" step="5"><b class="dv-pct"></b></div>
-      </section>
-      <section class="dv-frei"><h4>Fokus aufs Haus</h4>
-        <div class="dv-seg"><button type="button" data-focus="aus">Aus</button><button type="button" data-focus="an">An</button></div>
-        <div class="dv-row"><span>Stärke</span><input type="range" data-fk min="20" max="150" step="5"><b class="dv-fpct"></b></div>
-      </section>
-      <footer><a href="../index.html">Zur Versionsauswahl</a><button type="button" class="dv-frei" data-reset>Zurücksetzen</button></footer>`;
-    box.addEventListener('click', e => {
-      const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.goto) { jumpTo(b.dataset.goto); return; }
-      if (b.dataset.vorlage) cfg.vorlage = b.dataset.vorlage;
-      else if (b.dataset.knopf) cfg.knopf = b.dataset.knopf;
-      else if (b.dataset.wkey) cfg.wahl = { ...cfg.wahl, [b.dataset.wkey]: b.dataset.wert };
-      else if (b.dataset.akzent) cfg.akzent = b.dataset.akzent;
-      else if (b.dataset.glanz) cfg.glanz = b.dataset.glanz === 'an';
-      else if (b.dataset.vpos) cfg.vpos = b.dataset.vpos;
-      else if (b.dataset.vstil) cfg.vstil = b.dataset.vstil;
-      else if (b.dataset.bau) cfg.bau = b.dataset.bau;
-      else if (b.dataset.sx) cfg.sx = b.dataset.sx;
-      else if (b.dataset.rim === 'aus') cfg.k = 0;
-      else if (b.dataset.rim) { cfg.rim = b.dataset.rim; if (cfg.k === 0) cfg.k = 1; }
-      else if (b.dataset.focus) cfg.focus = b.dataset.focus === 'an';
-      else if ('reset' in b.dataset) Object.assign(cfg, DEFAULTS);
-      apply();
+  const setze = patch => { Object.assign(cfg, patch); cfg.geaendert = true; apply(); };
+
+  /* ---- Aufbau des Menüs ---- */
+  const frei = () => !fest();
+  const wahlPunkte = gruppe => {
+    const alle = new Map();
+    Varianten.VORLAGEN.forEach(v => (v.wahl || []).forEach(w => { if (w.gruppe === gruppe) alle.set(w.key, w); }));
+    return [...alle.values()].map(w => {
+      const p = { art: w.art, titel: w.titel, hilfe: w.hilfe, optionen: w.optionen, sichtbar: () => wahlen().some(x => x.key === w.key), wert: () => wahlWert(w), setze: v => setze({ wahl: { ...cfg.wahl, [w.key]: v } }) };
+      if (w.art === 'schalter') { p.wert = () => wahlWert(w) === 'an'; p.setze = an => setze({ wahl: { ...cfg.wahl, [w.key]: an ? 'an' : 'aus' } }); }
+      return p;
     });
-    $('input[data-rimfarbe]', box).addEventListener('input', e => { cfg.rim = e.target.value; if (cfg.k === 0) cfg.k = 1; apply(); });
-    $('input[data-akzentfarbe]', box).addEventListener('input', e => { cfg.akzent = e.target.value; apply(); });
-    $('input[data-k]', box).addEventListener('input', e => { cfg.k = e.target.value / 100; apply(); });
-    $('input[data-fk]', box).addEventListener('input', e => { cfg.fk = e.target.value / 100; cfg.focus = true; apply(); });
-    document.body.append(box);
-    sync();
-  }
-  function toggle(open) {
-    if (!box) build();
-    sync();
-    box.hidden = open === undefined ? !box.hidden : !open;
-  }
-  addEventListener('keydown', e => {
-    if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
-    if (e.key === 'e' || e.key === 'E') { e.preventDefault(); toggle(); }
-    else if (e.key === 'Escape' && box && !box.hidden) toggle(false);
-  });
-  // Ohne Tastatur (Touch-Bildschirm): in der oberen rechten Ecke 1,5 Sekunden gedrückt halten
-  let halte = 0;
-  const loslassen = () => clearTimeout(halte);
-  addEventListener('pointerdown', e => {
-    loslassen();
-    if (e.clientX > innerWidth - 90 && e.clientY < 90) halte = setTimeout(() => toggle(), 1500);
-  }, true);
-  ['pointerup', 'pointercancel'].forEach(n => addEventListener(n, loslassen, true));
-  devSync = sync;
+  };
+  const liste = (key, titel, optionen, extra) => ({ art: 'liste', titel, optionen, wert: () => cfg[key], setze: v => setze({ [key]: v }), ...extra });
+  const schalter = (key, titel, extra) => ({ art: 'schalter', titel, wert: () => cfg[key], setze: v => setze({ [key]: v }), ...extra });
+
+  const seiten = DEV_PAGES.map(([name, pages]) => ({ name, knoepfe: pages.filter(([p]) => !Varianten.on || Varianten.PAGES.includes(p)) })).filter(r => r.knoepfe.length);
+
+  const gruppen = [
+    { id: 'seiten', titel: 'Zu einer Seite springen', offen: true, punkte: ABLAUF ? Ablauf.sprungPunkte() : [{ art: 'seiten', reihen: seiten, wert: () => state.page, setze: jumpTo }] },
+    { id: 'vorlage', titel: 'Vorlage', hilfe: 'Welche Gestaltung des Hausbaus gezeigt wird.', offen: true, punkte: [
+      { art: 'liste', titel: 'Gestaltung', optionen: () => Varianten.VORLAGEN.map(v => [v.id, v.name]), sichtbar: () => Varianten.on && !ABLAUF, wert: () => vorlage().id, setze: v => setze({ vorlage: v }) },
+      { art: 'hinweis', sichtbar: () => Varianten.on && !ABLAUF && !!vorlage().info, text: () => vorlage().info },
+    ] },
+    { id: 'bedienung', titel: 'Knöpfe und Bedienung', hilfe: 'Alles am unteren und oberen Bildrand.', punkte: [
+      { art: 'knoepfe', titel: 'Größe der Knöpfe', hilfe: 'Auswahl, Zurück und Weiter.', optionen: Varianten.GROESSEN, sichtbar: () => !!(vorlage() && vorlage().groessen), wert: () => cfg.knopf, setze: v => setze({ knopf: v }) },
+      ...wahlPunkte('bedienung'),
+    ] },
+    { id: 'info', titel: 'Infotafel', hilfe: 'Die Erklärung zur gewählten Variante.', punkte: wahlPunkte('info') },
+    { id: 'farben', titel: 'Farben und Symbole', punkte: [
+      ...wahlPunkte('farben'),
+      { art: 'farbe', titel: 'Grundfarbe', hilfe: 'Markiert die gewählte Variante und färbt kleine Überschriften und Symbole.', optionen: AKZENTE, sichtbar: () => !wahlen().length, wert: () => cfg.akzent, setze: v => setze({ akzent: v }) },
+    ] },
+    { id: 'baukasten', titel: 'Auswahl beim Bauen', hilfe: 'Nur im freien Baukasten.', punkte: [
+      liste('vpos', 'Position der Auswahl', Varianten.POSITIONEN, { sichtbar: () => Varianten.on && frei() }),
+      liste('vstil', 'Aussehen der Auswahl', Varianten.STILE, { sichtbar: () => Varianten.on && frei() }),
+      schalter('glanz', 'Glanz am Haus', { hilfe: 'Die Bauteile schimmern auf der Vorschau.', sichtbar: () => Varianten.on && frei() }),
+    ] },
+    { id: 'bild', titel: 'Bild und Effekte', hilfe: 'Das 3D-Bild hinter der Oberfläche.', punkte: [
+      liste('bau', 'Animation beim Bauen', [['aufbau', 'Bauteil wird aufgebaut'], ['wolke', 'Staubwolke']], { sichtbar: frei }),
+      liste('sx', 'Zeichnung der Querschnitte', [['zeichnung', 'Gezeichnet'], ['3d', '3D-Schnitt']], { sichtbar: frei }),
+      { art: 'knoepfe', titel: 'Rand des Bilds', hilfe: 'Verlauf am Bildrand.', optionen: [['aus', 'Aus'], ['#ffffff', 'Weiß'], ['#000000', 'Schwarz']], sichtbar: frei, wert: () => (cfg.k === 0 ? 'aus' : cfg.rim.toLowerCase()), setze: v => setze(v === 'aus' ? { k: 0 } : { rim: v, k: cfg.k || 1 }) },
+      { art: 'regler', titel: 'Stärke des Rands', min: 0, max: 200, sichtbar: () => frei() && cfg.k > 0, wert: () => Math.round(cfg.k * 100), setze: v => setze({ k: v / 100 }) },
+      schalter('focus', 'Umgebung abdunkeln', { hilfe: 'Lenkt den Blick aufs Haus.', sichtbar: frei }),
+      { art: 'regler', titel: 'Stärke der Abdunklung', min: 20, max: 150, sichtbar: () => frei() && cfg.focus, wert: () => Math.round(cfg.fk * 100), setze: v => setze({ fk: v / 100 }) },
+    ] },
+  ];
+  // Nach dem Wechsel zur Flut bleiben im Menü nur die Sprünge
+  if (ABLAUF) gruppen.slice(1).forEach(g => g.punkte.forEach(p => { const s = p.sichtbar; p.sichtbar = () => !Ablauf.imFlutTeil && (!s || s()); }));
+  const menu = DevMenu({ gruppen, standard: () => { Object.assign(cfg, DEFAULTS, { wahl: {}, vorlage: cfg.vorlage }); cfg.geaendert = true; apply(); } });
+  devSync = menu.sync;
   apply();
 }
 
@@ -1074,5 +1047,5 @@ addEventListener('touchstart', () => {}, { passive: true });
 }
 (async () => {
   await ensureStage(state.ground);
-  show();
+  if (window.Ablauf && Ablauf.on) Ablauf.start(); else show();
 })();
