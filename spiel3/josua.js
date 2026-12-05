@@ -922,6 +922,8 @@ var devSync = () => {};   // „var“: show() ruft es auf, das Menü ersetzt es
     box.classList.toggle('is-fest', !!(Varianten.on && Varianten.get(cfg.vorlage).fest));
     on('[data-vorlage]', d => d.vorlage === Varianten.get(cfg.vorlage).id);
     box.classList.toggle('has-groessen', !!(Varianten.on && Varianten.get(cfg.vorlage).groessen));
+    box.querySelectorAll('.dv-wahl').forEach(n => { n.hidden = n.dataset.fuer !== Varianten.get(cfg.vorlage).id; });
+    on('[data-wkey]', d => d.wert === wahlWert(d.wkey, d.standard));
     on('[data-knopf]', d => d.knopf === cfg.knopf);
     on('[data-glanz]', d => (d.glanz === 'an') === cfg.glanz);
     on('[data-vpos]', d => d.vpos === cfg.vpos);
@@ -938,10 +940,18 @@ var devSync = () => {};   // „var“: show() ruft es auf, das Menü ersetzt es
     $('input[data-fk]', box).value = Math.round(cfg.fk * 100);
     $('.dv-fpct', box).textContent = `${Math.round(cfg.fk * 100)} %`;
   }
+  // Schalter einer festen Vorlage („wahl“): gemerkt in cfg.wahl, sichtbar als data-w-… am <html>
+  function wahlWert(key, standard) { return (cfg.wahl && cfg.wahl[key]) || standard; }
+  function setzeWahl(v) {
+    wahlStand().forEach(([name]) => root.removeAttribute(name));
+    ((v && v.wahl) || []).forEach(w => root.setAttribute(`data-w-${w.key}`, wahlWert(w.key, w.optionen[0][0])));
+  }
+  function wahlStand() { return [...root.attributes].filter(a => a.name.startsWith('data-w-')).map(a => [a.name, a.value]); }
   function apply() {
     const v = Varianten.on ? Varianten.get(cfg.vorlage) : null;
     const eff = { ...cfg, ...(v && v.fest) };     // eine feste Vorlage überstimmt die eigenen Einstellungen, ohne sie zu ändern
-    const before = { ...root.dataset };
+    const before = { ...root.dataset }, wahlVorher = String(wahlStand());
+    setzeWahl(v);
     root.dataset.vorlage = v ? v.id : '';
     root.dataset.vpos = v && v.fest ? '' : cfg.vpos;
     root.dataset.vstil = v && v.fest ? '' : cfg.vstil;
@@ -957,7 +967,7 @@ var devSync = () => {};   // „var“: show() ruft es auf, das Menü ersetzt es
     try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch (e) { /* egal */ }
     sync();
     // Andere Vorlage oder andere Querschnitt-Bilder: Seite neu aufbauen; sonst nur das Bild neu ausrichten
-    if (before.vorlage !== undefined && (before.vorlage !== root.dataset.vorlage || before.schnitt !== root.dataset.schnitt)) redraw();
+    if (before.vorlage !== undefined && (before.vorlage !== root.dataset.vorlage || before.schnitt !== root.dataset.schnitt || wahlVorher !== String(wahlStand()))) redraw();
     // Die Infoboxen der Vorschau stehen passend zu den Knöpfen: bei anderer Größe dort neu aufbauen
     else if (before.knopf !== undefined && before.knopf !== root.dataset.knopf && state.page === 'haus') redraw();
     else if (Varianten.on && (before.vpos !== root.dataset.vpos || before.glanz !== root.dataset.glanz)) applyStage();
@@ -972,6 +982,7 @@ var devSync = () => {};   // „var“: show() ruft es auf, das Menü ersetzt es
     if (!Varianten.on) return '';
     return `<section><h4>Vorlage</h4>${seg('vorlage', Varianten.VORLAGEN.map(v => [v.id, v.name]))}</section>
       <section class="dv-groessen"><h4>Knopfgröße unten</h4>${seg('knopf', Varianten.GROESSEN)}</section>
+      ${Varianten.VORLAGEN.filter(v => v.wahl).map(v => v.wahl.map(w => `<section class="dv-wahl" data-fuer="${v.id}"><h4>${w.titel}</h4><div class="dv-seg">${w.optionen.map(([wert, name]) => `<button type="button" data-wkey="${w.key}" data-wert="${wert}" data-standard="${w.optionen[0][0]}">${name}</button>`).join('')}</div></section>`).join('')).join('')}
       <section class="dv-frei"><h4>Auswahl: Position</h4>${seg('vpos', Varianten.POSITIONEN)}</section>
       <section class="dv-frei"><h4>Auswahl: Darstellung</h4>${seg('vstil', Varianten.STILE)}</section>
       <section class="dv-frei"><h4>Glanz am Haus (Vorschau)</h4>${seg('glanz', [['aus', 'Aus'], ['an', 'An']])}</section>`;
@@ -1000,6 +1011,7 @@ var devSync = () => {};   // „var“: show() ruft es auf, das Menü ersetzt es
       if (b.dataset.goto) { jumpTo(b.dataset.goto); return; }
       if (b.dataset.vorlage) cfg.vorlage = b.dataset.vorlage;
       else if (b.dataset.knopf) cfg.knopf = b.dataset.knopf;
+      else if (b.dataset.wkey) cfg.wahl = { ...cfg.wahl, [b.dataset.wkey]: b.dataset.wert };
       else if (b.dataset.akzent) cfg.akzent = b.dataset.akzent;
       else if (b.dataset.glanz) cfg.glanz = b.dataset.glanz === 'an';
       else if (b.dataset.vpos) cfg.vpos = b.dataset.vpos;

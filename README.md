@@ -135,6 +135,11 @@ Im Entwicklermenü (Taste E) wählt man eine **Vorlage**; die Wahl wird im Brows
 - **Vorschau in Vorlage 1 und 2:** unten nur „Zurück“ (links) und „Flut starten“ (Mitte). Von jedem Bauteil führt ein Strich zu einer kleinen
   Box links oder rechts mit der gewählten Variante; Box oder Bauteil antippen = neu wählen. Gemeinsame Logik in `spiel3/marken.js`
   (Lage je Bauteil: `LAGE`), die sichtbaren Punkte liefert `partSamples` in `haus3d.js`, Aussehen je Vorlage in deren CSS.
+- **Vorlage 5** (`spiel3/vorlage5.js`, `vorlage5.css`, `vorlage5-bilder.js`): Stand nach der Teambesprechung. Weißes Glas, große einzelne Knöpfe
+  unten, eigene Auswahlfarbe ohne Strich, „Zurück“ klein und rund, „Weiter“ grau bis zur Auswahl, eine Infotafel mit „Mehr Infos“, „Flut starten“
+  wird einmal angetippt. Offene Punkte sind im Entwicklermenü umschaltbar (Liste `WAHL` in `vorlage5.js`): Infos rechts oder links, durchgehend
+  (erst bei Auswahl oder immer) oder schwebend, Haus zum Text gedreht, Schritt-Text über der Leiste, Stepper, Zurück-Knopf, Auswahlfarbe,
+  Zeichen hinter der Zahl.
 - Eine weitere Vorlage ist eine eigene Datei, die sich mit `Varianten.vorlage({ id, name, fest, aim, buildPage, housePage })` anmeldet und in
   `josua.html` vor `josua.js` geladen wird.
 
